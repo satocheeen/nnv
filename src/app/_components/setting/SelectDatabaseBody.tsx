@@ -4,7 +4,8 @@ import { Button, ListGroup, ListGroupItem, Modal, Spinner } from 'react-bootstra
 import { useTranslation } from 'react-i18next';
 import styles from './SelectDatabaseBody.module.scss';
 import type { WorkspaceInfo } from '@/shared/api/get_dblist/types';
-import useApi from '@/app/_util/useApi';
+import type { NotionSessionStatus } from '@/shared/api/oauth/types';
+import useApi, { getNotionSession } from '@/app/_util/useApi';
 import NotionIcon from '../common/NotionIcon';
 import { Confirm } from '../Confirm';
 import { DbKey } from './SettingDialog';
@@ -33,11 +34,14 @@ export default function SelectDatabaseBody(props: Props) {
     // DB一覧読み込み
     const { getWorkspaceList, executeOAuth } = useApi();
     const [loading, setLoading] = useState(false);
+    const [notionMode, setNotionMode] = useState<NotionSessionStatus['mode']>();
     useEffect(() => {
         const loadDbList = async() => {
             setLoading(true);
             try {
-                const workspaceInfo = await getWorkspaceList();
+                const session = await getNotionSession();
+                setNotionMode(session.mode);
+                const workspaceInfo = await getWorkspaceList(session);
                 setWorkspaceList(workspaceInfo);
             } catch(e) {
                 Confirm.call({
@@ -69,7 +73,7 @@ export default function SelectDatabaseBody(props: Props) {
     }, [okable, props, selectedDb, selectedWorkspace]);
 
     const oAuthLink = useMemo(() => {
-        if (!import.meta.env.VITE_NOTION_API_CLIENT_ID) return null;
+        if (notionMode !== 'public') return null;
 
         return (
             <p className={styles.AuthMessage}>
@@ -82,7 +86,7 @@ export default function SelectDatabaseBody(props: Props) {
                 </a>
             </p>
         )
-    }, [executeOAuth, t])
+    }, [executeOAuth, notionMode, t])
 
     return (
         <>

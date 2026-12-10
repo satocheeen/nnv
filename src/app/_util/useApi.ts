@@ -53,8 +53,7 @@ export default function useApi() {
         }
     }, [getWorkspaceId, t]);
 
-    const getWorkspaceList = useCallback(async (): Promise<WorkspaceInfo[]> => {
-        const session = await getNotionSession();
+    const getWorkspaceList = useCallback(async (session: NotionSessionStatus): Promise<WorkspaceInfo[]> => {
         if (session.mode === 'public' && !session.authenticated) {
             await executeOAuth();
             return [];

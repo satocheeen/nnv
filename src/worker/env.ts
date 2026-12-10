@@ -12,5 +12,5 @@ export type WorkerEnv = {
 
 export function isPublicIntegration(env: WorkerEnv['Bindings']) {
     // A partial Public Integration configuration must also disable Internal fallback.
-    return Boolean(import.meta.env.VITE_NOTION_API_CLIENT_ID || env.NOTION_API_CLIENT_ID || env.NOTION_SECRET_KEY || env.NOTION_SESSION_KEY);
+    return Boolean(env.NOTION_API_CLIENT_ID || env.NOTION_SECRET_KEY || env.NOTION_SESSION_KEY);
 }

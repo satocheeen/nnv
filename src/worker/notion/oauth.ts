@@ -8,24 +8,16 @@ import { cookieOptions, importSessionKey, isSameOrigin, setNotionSession } from 
 const stateCookie = 'nnv-notion-oauth-state';
 
 function getOAuthConfig(c: Context<WorkerEnv>) {
-    const { NOTION_API_CLIENT_ID: clientId, NOTION_SECRET_KEY: secret } = c.env;
-    const buildClientId = import.meta.env.VITE_NOTION_API_CLIENT_ID;
+    const { NOTION_API_CLIENT_ID: clientId, NOTION_SECRET_KEY: secret, NOTION_OAUTH_REDIRECT_URL: redirectUri } = c.env;
     if (!clientId) return { reason: 'missing_worker_client_id' } as const;
     if (!secret) return { reason: 'missing_client_secret' } as const;
-    if (!buildClientId) return { reason: 'missing_vite_client_id' } as const;
-    if (clientId !== buildClientId) return { reason: 'client_id_mismatch' } as const;
 
     const url = new URL(c.req.url);
     const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.protocol !== 'https:' && !isLoopback) return { reason: 'https_required' } as const;
 
-    const workerRedirect = c.env.NOTION_OAUTH_REDIRECT_URL;
-    const buildRedirect = import.meta.env.VITE_NOTION_OAUTH_REDIRECT_URL;
-    if (workerRedirect && buildRedirect && workerRedirect !== buildRedirect) return { reason: 'redirect_uri_mismatch' } as const;
-
     try {
-        const override = workerRedirect || buildRedirect;
-        const callback = override ? new URL(override) : new URL('/callback/', url);
+        const callback = redirectUri ? new URL(redirectUri) : new URL('/callback/', url);
         if (callback.origin !== url.origin || !['/callback', '/callback/'].includes(callback.pathname)
             || callback.hash || callback.username || callback.password) return { reason: 'invalid_redirect_uri' } as const;
 
