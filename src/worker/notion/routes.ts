@@ -3,6 +3,7 @@ import type { Handler } from 'hono';
 import type { JSONValue } from 'hono/utils/types';
 import { isPublicIntegration } from '../env';
 import type { WorkerEnv } from '../env';
+import { logBackendWarning } from '../logging';
 import { isSameOrigin, readNotionSession } from './session';
 import { createPage } from './create_page/create_page';
 import { createRelation } from './create_relation/create_relation';
@@ -36,7 +37,11 @@ function notionHandler<Params>(
         }
         if (!token) return c.json({ err: 'no token' }, 400);
         const result = await action(token, body.params);
-        return result === undefined ? c.text('Internal Server Error', 500) : c.json(result);
+        if (result === undefined) {
+            logBackendWarning(c, 'notion.empty_handler_result', {});
+            return c.text('Internal Server Error', 500);
+        }
+        return c.json(result);
     };
 }
 

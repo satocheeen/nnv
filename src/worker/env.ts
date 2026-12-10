@@ -1,4 +1,5 @@
 export type WorkerEnv = {
+    Variables: { requestId: string };
     Bindings: {
         NOTION_INTERNAL_KEY?: string;
         NOTION_API_CLIENT_ID?: string;

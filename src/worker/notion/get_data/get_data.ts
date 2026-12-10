@@ -73,7 +73,6 @@ export const createItem = async(define: DbDefineWithRelation, page: PageObjectRe
                 urlPropertyValue[defProp.id] = targetProperty.url;
             }
         }
-        console.log('urlPropertyValue', urlPropertyValue);
     })
 
     const result = {
