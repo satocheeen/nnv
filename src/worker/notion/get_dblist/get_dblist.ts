@@ -1,4 +1,4 @@
-import { Client } from '@notionhq/client';
+import { createNotionClient } from '../client';
 import { type DbInfo } from '@/shared/api/get_dblist/types';
 
 /**
@@ -11,9 +11,7 @@ export const getDbList = async(token: string) => {
         const dblist = [] as DbInfo[];
         let start_cursor = undefined as undefined | string;
 
-        const notion = new Client({
-            auth: token,
-        });
+        const notion = createNotionClient(token);
         
         do {
             const result = await notion.search({

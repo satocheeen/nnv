@@ -1,4 +1,4 @@
-import { Client } from "@notionhq/client";
+import { createNotionClient } from '../client';
 import { type GetDeletedParam, type GetDeletedResult } from "@/shared/api/get_deleted/types";
 
 /**
@@ -6,9 +6,7 @@ import { type GetDeletedParam, type GetDeletedResult } from "@/shared/api/get_de
  * @param ids クライアントが持っているID一覧
  */
 export const getDeleted = async(token: string, param: GetDeletedParam): Promise<GetDeletedResult> => {
-    const notion = new Client({
-        auth: token,
-    });
+    const notion = createNotionClient(token);
     // DBの更新日時チェック -> データ削除してもDB更新日時変わらないのでコメントアウト
     // if (param.lastEditedTime) {
     //     const dbDef = await notion.databases.retrieve({

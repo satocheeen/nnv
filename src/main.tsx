@@ -8,6 +8,12 @@ import TermOfUsePage from './app/terms-of-use/page';
 import CallbackPage from './app/callback/page';
 import NotFound from './app/not-found';
 
+try {
+    localStorage.removeItem('notionOAuths');
+} catch {
+    // Some browsers block storage access.
+}
+
 createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
         <Routes>

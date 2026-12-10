@@ -35,16 +35,15 @@
 
 - `src/main.tsx` は React のエントリーポイントと React Router のルート定義です。
 - `src/app/` は画面、SCSS、翻訳、Jotai の状態管理、Cytoscape.js のグラフ描画です。
-- `src/shared/api/` はブラウザーと第2工程で移植する API が共有するリクエスト・レスポンス型です。
-- `src/worker/index.ts` は Hono の Worker エントリーポイントです。
+- `src/shared/api/` はブラウザーと Worker が共有する API のリクエスト・レスポンス型です。
+- `src/worker/` は Hono の Worker エントリーポイントと Notion API の処理です。
 - `public/` は画像、アイコン、Markdown、`robots.txt` です。
-- `legacy/nextjs/` に旧 API のハンドラーと Notion 操作、OAuth のコード交換とリダイレクト処理を保存しています。このディレクトリは Vite と TypeScript の実行・ビルド対象外です。
 
-Cloudflare Vite Plugin が開発時とプレビュー時の Worker を起動します。デプロイ時は単一の Cloudflare Worker が同一オリジンで静的ファイルと API を提供します。`/api` と `/api/*` は Hono が処理し、他の画面の直アクセスは SPA の `index.html` にフォールバックします。
+Cloudflare Vite Plugin が開発時とプレビュー時の Worker を起動します。デプロイ時は単一の Cloudflare Worker が同一オリジンで静的ファイルと API を提供します。`/api` と `/api/*` は Hono が処理し、`/callback` と `/callback/` は OAuth のため Worker にルーティングし、他の画面の直アクセスは SPA の `index.html` にフォールバックします。
 
 ## セットアップ
 
-Node.js 22.12 以上と npm を使用します。第1工程の起動に環境変数や Cloudflare のアカウントは不要です。
+Node.js 22.12 以上と npm を使用します。ローカルサーバーの起動には環境変数や Cloudflare アカウントは不要です。Notion と連携する場合は下記の認証方式を設定してください。
 
 ```sh
 npm ci
@@ -65,22 +64,39 @@ await fetch('/api/health').then(response => response.json())
 | デプロイ用バンドルの確認（公開なし） | ビルド後に `npx wrangler deploy --dry-run` |
 | Cloudflare へのデプロイ | `npx wrangler login` で認証後、`npm run deploy` |
 
-第1工程では Notion API と OAuth のトークン交換は未移植です。認証コード付きの `/callback` は既存の翻訳済みエラーを表示し、その画面に留まります。
+## Notion 連携の設定
 
-## 環境変数
+ローカルで使用する設定は `.dev.vars.example` から `.dev.vars` を作成して記述します。Vite に公開値を渡す場合は `.env.example` から `.env.local` も作成します。値の変更後は開発サーバーを再起動し、本番成果物では公開値の変更後に再ビルドします。
 
-フロントエンドの公開値が必要な場合は `.env.example` を `.env.local` にコピーします。Vite は公開値を開発起動時と本番ビルド時に読み込みます。値を変更した場合は、開発サーバーの再起動または再ビルドが必要です。
+| 変数 | 設定先 | 用途 |
+| --- | --- | --- |
+| `VITE_NOTION_API_CLIENT_ID` | Vite の `.env.local` またはビルド環境 | Public Integration の有効化。Worker の Client ID と同じ値。 |
+| `VITE_NOTION_OAUTH_REDIRECT_URL` | Vite の `.env.local` またはビルド環境 | OAuth リダイレクト URI の公開設定（任意）。 |
+| `NOTION_API_CLIENT_ID` | Worker の `vars` またはローカルの `.dev.vars` | Public Integration の Client ID。 |
+| `NOTION_OAUTH_REDIRECT_URL` | Worker の `vars` またはローカルの `.dev.vars` | OAuth リダイレクト URI（任意）。Vite 側にも設定する場合は同じ値。 |
+| `NOTION_SECRET_KEY` | Workers Secret またはローカルの `.dev.vars` | Public Integration の Client Secret。 |
+| `NOTION_SESSION_KEY` | Workers Secret またはローカルの `.dev.vars` | Public Integration のセッション暗号化鍵。32 バイトのランダム値を Base64 化したもの。 |
+| `NOTION_INTERNAL_KEY` | Workers Secret またはローカルの `.dev.vars` | Internal Integration のキー。 |
 
-| 旧環境変数 | 移行後の環境変数 | 設定先 | 用途 |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_NOTION_API_CLIENT_ID` | `VITE_NOTION_API_CLIENT_ID` | Vite の `.env.local` またはビルド環境 | Public Integration の Client ID。未設定時は従来どおり Internal Integration の画面動作。 |
-| `NEXT_PUBLIC_NOTION_OAUTH_REDIRECT_URL` | `VITE_NOTION_OAUTH_REDIRECT_URL` | Vite の `.env.local` またはビルド環境 | OAuth リダイレクト URL。未設定時はブラウザーのオリジンに `/callback/` を付けた URL。 |
-| `NEXT_PUBLIC_NOTION_API_CLIENT_ID` | `NOTION_API_CLIENT_ID` | Worker の `vars`（ローカルでは `.dev.vars`） | 第2工程のトークン交換で使用する Client ID。ブラウザー側と同じ値を使う。 |
-| `NEXT_PUBLIC_NOTION_OAUTH_REDIRECT_URL` | `NOTION_OAUTH_REDIRECT_URL` | Worker の `vars`（ローカルでは `.dev.vars`） | 第2工程のトークン交換用。明示する場合はブラウザー側と同じ URL を使う。 |
-| `NOTION_SECRET_KEY` | `NOTION_SECRET_KEY` | Workers Secret（ローカルでは `.dev.vars`） | 第2工程の Public Integration のシークレット。 |
-| `NOTION_INTERNAL_KEY` | `NOTION_INTERNAL_KEY` | Workers Secret（ローカルでは `.dev.vars`） | 第2工程の Internal Integration のキー。 |
+Cloudflare で運用する場合は非機密の Worker 設定を `wrangler.jsonc` の `vars` に指定し、使用する方式に応じて `npx wrangler secret put NOTION_SECRET_KEY`、`npx wrangler secret put NOTION_SESSION_KEY`、`npx wrangler secret put NOTION_INTERNAL_KEY` で機密値を登録します。機密値を `VITE_` 付きの変数に設定するとブラウザーに公開されます。
 
-Worker 側の値は第2工程でバインディングから読み込みます。ローカルでは `.dev.vars.example` を `.dev.vars` にコピーして設定します。Cloudflare では非機密の設定を `wrangler.jsonc` の `vars` に記述し、機密値は `npx wrangler secret put NOTION_SECRET_KEY`、`npx wrangler secret put NOTION_INTERNAL_KEY` で必要なものを登録します。機密値に `VITE_` の接頭辞を付けるとブラウザーに公開されるため、Worker 側にだけ設定してください。
+### Internal Integration
+
+1. `.dev.vars` に `NOTION_INTERNAL_KEY` を設定します。Public Integration の設定は未設定にします。
+2. Notion で、テスト用のデータベースを Integration に共有します。DB 一覧にはリレーション項目を持つデータベースが表示されます。
+3. `npm run dev` を起動し、NNV の設定から DB を選択します。グラフの取得、ページ作成、リレーションの作成・解除を、テスト用データベースで確認します。
+
+### Public Integration
+
+1. `.env.local` の `VITE_NOTION_API_CLIENT_ID` と `.dev.vars` の `NOTION_API_CLIENT_ID` に同じ Client ID を設定し、`.dev.vars` に `NOTION_SECRET_KEY` と `NOTION_SESSION_KEY` を設定します。暗号化鍵は `openssl rand -base64 32` で生成できます。Public Integration の設定がある環境では、リクエストにトークンがない場合に Internal Integration キーへのフォールバックは行いません。
+2. Notion Integration にリダイレクト URI を登録します。未指定時はアプリのオリジンに `/callback/` を付けた URL（Vite の既定ポートなら `http://localhost:5173/callback/`）です。別の URI を明示する場合は `NOTION_OAUTH_REDIRECT_URL` または `VITE_NOTION_OAUTH_REDIRECT_URL` を使用します。アプリと同じオリジンの `/callback` または `/callback/` を指定します。
+3. `npm run dev` を起動し、リダイレクト URI と同じオリジンで NNV を開きます。設定画面から Notion を認証し、許可後に DB 選択へ戻り、許可したワークスペースの DB が表示されることを確認します。ページの再読み込み後も同じワークスペースを利用できることを確認します。設定の認証リンクで別のワークスペースを許可した場合は、新しいワークスペースだけが接続先になります。前のデータセットを操作するときは、設定画面からそのワークスペースを再認証します。認証を拒否した場合はコールバック画面にエラーが表示されます。
+
+Hono が OAuth の state を検証し、認可コードを交換します。アクセストークンは AES-256-GCM で暗号化した HttpOnly Cookie に保持します。セッションの有効期限は発行から7日で、暗号化鍵の変更時と期限切れ時は再認証が必要です。セッション Cookie は `SameSite=Strict`、OAuth の state Cookie は有効期間10分の `SameSite=Lax` です。HTTPS では両 Cookie に `Secure` と `__Host-` 接頭辞が付きます。HTTP の OAuth はループバックの開発環境に限ります。OAuth 開始と Notion API の POST は同一オリジンの `Origin` を検証します。
+
+React は `GET /api/oauth/notion/session` で接続状態とワークスペース情報を取得します。旧版の `notionOAuths` は起動時にブラウザーの localStorage から削除されます。保存済みデータセットは引き続き利用できます。
+
+Notion SDK は 2.2.15、Notion API は `2022-06-28` を使用します。`/api/get_image` は第4工程で対応予定です。
 
 ## Version History
 ### v1.1.0-alpha (2025/01/28)

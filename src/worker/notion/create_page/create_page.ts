@@ -1,12 +1,10 @@
-import { Client } from '@notionhq/client';
+import { createNotionClient } from '../client';
 import { type CreatePageParam } from '@/shared/api/create_page/types';
 import { type CreatePageParameters } from '@notionhq/client/build/src/api-endpoints';
 
 export const createPage = async(token: string, param: CreatePageParam) => {
         try {
-        const notion = new Client({
-            auth: token,
-        });
+        const notion = createNotionClient(token);
         
         const dbinfo = await notion.databases.retrieve({
             database_id: param.dbDefine.id,

@@ -1,12 +1,10 @@
-import { Client } from '@notionhq/client';
+import { createNotionClient } from '../client';
 import { type RemoveRelationParam } from '@/shared/api/remove_relation/types';
 import { type UpdatePageParameters } from '@notionhq/client/build/src/api-endpoints';
 
 export const removeRelation = async(token: string, param: RemoveRelationParam) => {
     try {
-        const notion = new Client({
-            auth: token,
-        });
+        const notion = createNotionClient(token);
         
         const fromPage = await notion.pages.retrieve({
             page_id: param.from,

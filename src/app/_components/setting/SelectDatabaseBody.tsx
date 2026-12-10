@@ -59,24 +59,24 @@ export default function SelectDatabaseBody(props: Props) {
         });
     }, []);
 
-    const okable = useMemo(() => {
-        return selectedDb !== undefined;
-    }, [selectedDb]);
+    const selectedWorkspace = workspaceList.find((workspace) => workspace.workspaceId === selectedDb?.workspaceId);
+    const okable = selectedWorkspace?.dbDefines.some((db) => db.id === selectedDb?.dbId) ?? false;
 
     const onOk = useCallback(() => {
-        if (selectedDb === undefined) {
-            return;
+        if (okable && selectedDb && selectedWorkspace) {
+            props.onNext(selectedWorkspace.dbDefines, selectedDb);
         }
-        const targetWorkspaceDbList = workspaceList.find(item => item.workspaceId === selectedDb.workspaceId)?.dbDefines ?? [];
-        props.onNext(targetWorkspaceDbList, selectedDb);
-    }, [props, selectedDb, workspaceList]);
+    }, [okable, props, selectedDb, selectedWorkspace]);
 
     const oAuthLink = useMemo(() => {
         if (!import.meta.env.VITE_NOTION_API_CLIENT_ID) return null;
 
         return (
             <p className={styles.AuthMessage}>
-                <a href="#" onClick={executeOAuth}>
+                <a href="#" onClick={(event) => {
+                    event.preventDefault();
+                    void executeOAuth().catch(() => Confirm.call({ message: t('Getting_Access_Token_Error') }));
+                }}>
                     {t('Msg_Auth_Database')}
                     <img src='/notion-logo.png' alt="Notion Logo" width='36' height='36' />
                 </a>

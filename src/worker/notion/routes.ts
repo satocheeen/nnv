@@ -1,0 +1,54 @@
+import { Hono } from 'hono';
+import type { Handler } from 'hono';
+import type { JSONValue } from 'hono/utils/types';
+import { isPublicIntegration } from '../env';
+import type { WorkerEnv } from '../env';
+import { isSameOrigin, readNotionSession } from './session';
+import { createPage } from './create_page/create_page';
+import { createRelation } from './create_relation/create_relation';
+import { getData } from './get_data/get_data';
+import { getDbList } from './get_dblist/get_dblist';
+import { getDeleted } from './get_deleted/get_deleted';
+import { getOptions } from './get_options/get_options';
+import { getSingleData } from './get_singledata/get_singledata';
+import { removeRelation } from './remove_relation/remove_relation';
+
+function notionHandler<Params>(
+    action: (token: string, params: Params) => Promise<JSONValue | undefined>,
+): Handler<WorkerEnv> {
+    return async (c) => {
+        c.header('Cache-Control', 'no-store');
+        if (!isSameOrigin(c)) return c.json({ err: 'invalid origin' }, 403);
+
+        const body = await c.req.json<{ workspaceId?: unknown; params: Params }>().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return c.json({ err: 'invalid request' }, 400);
+        }
+
+        let token = c.env.NOTION_INTERNAL_KEY;
+        if (isPublicIntegration(c.env)) {
+            const session = await readNotionSession(c);
+            if (!session) return c.json({ err: 'no session' }, 401);
+            if (body.workspaceId !== session.workspace.id) {
+                return c.json({ err: 'workspace mismatch' }, 409);
+            }
+            token = session.accessToken;
+        }
+        if (!token) return c.json({ err: 'no token' }, 400);
+        const result = await action(token, body.params);
+        return result === undefined ? c.text('Internal Server Error', 500) : c.json(result);
+    };
+}
+
+export const notionRoutes = new Hono<WorkerEnv>();
+notionRoutes.post('/get_dblist', notionHandler(getDbList));
+notionRoutes.post('/get_data', notionHandler(getData));
+notionRoutes.post('/get_options', notionHandler(getOptions));
+notionRoutes.post('/get_singledata', notionHandler(getSingleData));
+notionRoutes.post('/get_deleted', notionHandler(getDeleted));
+notionRoutes.post('/create_page', notionHandler(createPage));
+notionRoutes.post('/create_relation', notionHandler(createRelation));
+notionRoutes.post('/remove_relation', notionHandler(async (token, params: Parameters<typeof removeRelation>[1]) => {
+    await removeRelation(token, params);
+    return { result: 'ok' };
+}));

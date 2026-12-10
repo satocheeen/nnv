@@ -1,12 +1,10 @@
-import { Client } from '@notionhq/client';
+import { createNotionClient } from '../client';
 import { type PageObjectResponse } from '@notionhq/client/build/src/api-endpoints';
 import { type GetDataItem, type GetDataParam, type GetDataResult } from '@/shared/api/get_data/types';
 import { type DbDefineWithRelation } from '@/app/_types/types';
 
 export const getData = async(token: string, param: GetDataParam): Promise<GetDataResult> => {
-    const notion = new Client({
-        auth: token,
-    });
+    const notion = createNotionClient(token);
     
     const dbDef = await notion.databases.retrieve({
         database_id: param.dbDefine.id,

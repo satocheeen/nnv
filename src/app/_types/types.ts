@@ -1,22 +1,6 @@
 import type { Colors } from "../_define/const";
 import type { NotionProperty } from "@/shared/api/get_dblist/types";
 
-export type NotionOauth = {
-    access_token: string;
-    bot_it: string;
-    owner: {
-        type: string;
-        user: {
-            id: string;
-            object: string;
-        },
-    },
-    token_type: string;
-    workspace_icon: null | string;
-    workspace_id: string;
-    workspace_name:string;
-}
-
 export type DbData = {
     id: string;
     items: NodeItem[];

@@ -1,5 +1,8 @@
-# Reserved for Phase 2. Phase 1 does not read these values.
-# NOTION_API_CLIENT_ID=
-# NOTION_OAUTH_REDIRECT_URL=
-# NOTION_SECRET_KEY=
+# Internal Integration (local development)
 # NOTION_INTERNAL_KEY=
+
+# Public Integration
+# NOTION_API_CLIENT_ID=
+# NOTION_SECRET_KEY=
+# NOTION_SESSION_KEY=
+# NOTION_OAUTH_REDIRECT_URL=http://localhost:5173/callback/

@@ -9,6 +9,7 @@ const resources = {
 
             'Getting_Access_Token': 'Getting Access Token ...',
             'Getting_Access_Token_Error': 'Failed to get Access Token.',
+            'OAuth_Workspace_Mismatch': 'Authorize this dataset’s workspace in Settings.',
 
             'Setting': 'Setting',
             'Next': 'Next',
@@ -68,6 +69,7 @@ const resources = {
 
             'Getting_Access_Token': 'アクセストークン取得中・・・',
             'Getting_Access_Token_Error': 'アクセストークンの取得に失敗しました。',
+            'OAuth_Workspace_Mismatch': '設定画面で、このデータセットのワークスペースを認証してください。',
 
             'Setting': '設定',
             'Next': '次へ',

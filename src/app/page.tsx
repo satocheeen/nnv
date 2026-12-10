@@ -19,13 +19,15 @@ export default function Home() {
     const navigate = useNavigate();
 
     const checkShowSettingDialog = useAtomCallback(
-        useCallback(async(get) => {
+        useCallback(async(get, set) => {
             // OAuthのリダイレクトStateがあるなら遷移する
             const oAuthRedirectState = get(oAuthRedirectStateAtom);
             if (oAuthRedirectState?.state === 'select-database') {
                 // 設定画面を開く
+                set(oAuthRedirectStateAtom, undefined);
                 return SettingDialog.call({
                     datasetId: oAuthRedirectState.datasetId,
+                    resumeAtDatabase: true,
                 });
             }
             const datasets = get(dataSetsAtom);

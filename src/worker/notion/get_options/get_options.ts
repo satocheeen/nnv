@@ -1,13 +1,11 @@
-import { Client } from '@notionhq/client';
+import { createNotionClient } from '../client';
 import { type FilterPropertyDefine, type GetOptionsParam, type GetOptionsResult } from '@/shared/api/get_options/types';
 
 /**
  * 選択項目の選択肢一覧を返す
  */
 export const getOptions = async(token: string, param: GetOptionsParam): Promise<GetOptionsResult> => {
-    const notion = new Client({
-        auth: token,
-    });
+    const notion = createNotionClient(token);
     
     const dbDef = await notion.databases.retrieve({
         database_id: param.dbDefine.id,

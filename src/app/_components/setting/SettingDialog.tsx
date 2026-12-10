@@ -40,11 +40,12 @@ export type DatasetInfo = {
 
 type Props = {
     datasetId?: string;
+    resumeAtDatabase?: boolean;
 }
-export const SettingDialog = createCallable<Props, void>(({ call, datasetId }) => {
+export const SettingDialog = createCallable<Props, void>(({ call, datasetId, resumeAtDatabase }) => {
     // 登録・編集対象のデータセット情報
     const [ selectedDatasetId, setSelectedDatasetId ] = useState<string|undefined>(datasetId);
-    const [ step, setStep ] = useState<Step>(datasetId === 'new' ? Step.SelectDb : Step.SelectDataset);
+    const [ step, setStep ] = useState<Step>(resumeAtDatabase || datasetId === 'new' ? Step.SelectDb : Step.SelectDataset);
     const [ workData, setWorkData ] = useState<WorkData>({});
     const { t } = useTranslation();
     const { loadLatestData: getData, createDataset, updateNetworkDefine } = useData();
