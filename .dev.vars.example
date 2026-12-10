@@ -1,0 +1,5 @@
+# Reserved for Phase 2. Phase 1 does not read these values.
+# NOTION_API_CLIENT_ID=
+# NOTION_OAUTH_REDIRECT_URL=
+# NOTION_SECRET_KEY=
+# NOTION_INTERNAL_KEY=

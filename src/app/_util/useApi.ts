@@ -3,14 +3,14 @@ import { NotionOauth } from "../_types/types"
 import { useCallback } from "react";
 import { atom } from "jotai";
 import { currentDatasetAtom } from "../_jotai/operation";
-import { DbInfo, WorkspaceInfo } from "../api/get_dblist/types";
-import { GetOptionsParam, GetOptionsResult } from "../api/get_options/types";
-import { GetDataParam, GetDataResult } from "../api/get_data/types";
-import { GetSingleDataParam, GetSingleDataResult } from "../api/get_singledata/types";
-import { GetDeletedParam, GetDeletedResult } from "../api/get_deleted/types";
-import { CreatePageParam, CreatePageResult } from "../api/create_page/types";
-import { CreateRelationParam, CreateRelationResult } from "../api/create_relation/types";
-import { RemoveRelationParam } from "../api/remove_relation/types";
+import type { DbInfo, WorkspaceInfo } from "@/shared/api/get_dblist/types";
+import type { GetOptionsParam, GetOptionsResult } from "@/shared/api/get_options/types";
+import type { GetDataParam, GetDataResult } from "@/shared/api/get_data/types";
+import type { GetSingleDataParam, GetSingleDataResult } from "@/shared/api/get_singledata/types";
+import type { GetDeletedParam, GetDeletedResult } from "@/shared/api/get_deleted/types";
+import type { CreatePageParam, CreatePageResult } from "@/shared/api/create_page/types";
+import type { CreateRelationParam, CreateRelationResult } from "@/shared/api/create_relation/types";
+import type { RemoveRelationParam } from "@/shared/api/remove_relation/types";
 import { atomWithStorage, useAtomCallback } from "jotai/utils";
 import { useTranslation } from "react-i18next";
 
@@ -22,7 +22,7 @@ type NotionOAuthInfo = {
 }
 export const oAuthInfosAtom = atomWithStorage<NotionOauth[]>('notionOAuths', [], undefined, { getOnInit: true });
 const myOAuthInfosAtom = atom<NotionOAuthInfo>((get) => {
-    if (process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID) {
+    if (import.meta.env.VITE_NOTION_API_CLIENT_ID) {
         // publicの場合
         const oAuths = get(oAuthInfosAtom);
         return {
@@ -49,7 +49,7 @@ export type OAuthRedirectState = {
 }
 export const oAuthRedirectStateAtom = atom<OAuthRedirectState|undefined>();
 
-const NotionOAuthRedirectUri = process.env.NEXT_PUBLIC_NOTION_OAUTH_REDIRECT_URL || (typeof document !== undefined ? `${document.location.protocol}//${document.location.host}/callback/` : '');
+const NotionOAuthRedirectUri = import.meta.env.VITE_NOTION_OAUTH_REDIRECT_URL || `${window.location.origin}/callback/`;
 
 export default function useApi() {
     /**
@@ -59,7 +59,7 @@ export default function useApi() {
         useCallback((get) => {
             const state = get(oAuthRedirectStateAtom);
             let url = 'https://api.notion.com/v1/oauth/authorize?';
-            url += `client_id=${process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID}`;
+            url += `client_id=${import.meta.env.VITE_NOTION_API_CLIENT_ID}`;
             url += `&redirect_uri=${NotionOAuthRedirectUri}`;
             url += '&response_type=code';
             url += '&owner=user';
@@ -102,7 +102,7 @@ export default function useApi() {
     const apiAction = useCallback(async<RESULT>(action: string, params: any, workspaceId?: string): Promise<RESULT> => {
         // アクセストークン用意
         const token = getToken(workspaceId);
-        if (token === undefined && process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID) {
+        if (token === undefined && import.meta.env.VITE_NOTION_API_CLIENT_ID) {
             // TODO: トークン取得
             console.warn('not find token')
             throw new Error(t('Getting_Access_Token'));
@@ -216,7 +216,7 @@ export default function useApi() {
     const getImage = useCallback(async(id: string) => {
         // アクセストークン用意
         const token = getToken();
-        if (token === undefined && process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID) {
+        if (token === undefined && import.meta.env.VITE_NOTION_API_CLIENT_ID) {
             // TODO: トークン取得
             throw new Error('not found token');
         }

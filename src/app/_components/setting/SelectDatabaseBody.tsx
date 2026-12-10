@@ -3,10 +3,9 @@ import { DbDefine } from '@/app/_types/types';
 import { Button, ListGroup, ListGroupItem, Modal, Spinner } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import styles from './SelectDatabaseBody.module.scss';
-import { WorkspaceInfo } from '@/app/api/get_dblist/types';
+import type { WorkspaceInfo } from '@/shared/api/get_dblist/types';
 import useApi from '@/app/_util/useApi';
 import NotionIcon from '../common/NotionIcon';
-import Image from 'next/image';
 import { Confirm } from '../Confirm';
 import { DbKey } from './SettingDialog';
 import { WorkSettingInfo } from './useSetting';
@@ -73,13 +72,13 @@ export default function SelectDatabaseBody(props: Props) {
     }, [props, selectedDb, workspaceList]);
 
     const oAuthLink = useMemo(() => {
-        if (!process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID) return null;
+        if (!import.meta.env.VITE_NOTION_API_CLIENT_ID) return null;
 
         return (
             <p className={styles.AuthMessage}>
                 <a href="#" onClick={executeOAuth}>
                     {t('Msg_Auth_Database')}
-                    <Image src='/notion-logo.png' alt="Notion Logo" width='36' height='36' />
+                    <img src='/notion-logo.png' alt="Notion Logo" width='36' height='36' />
                 </a>
             </p>
         )

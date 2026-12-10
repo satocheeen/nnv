@@ -1,11 +1,10 @@
-"use client"
 import axios from 'axios';
 import i18next from 'i18next';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import styles from './MarkdownViewer.module.scss';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 
 type Props = {
     mdfileName: string; // mdフォルダ配下に格納している、表示対象のmdファイル名
@@ -52,12 +51,12 @@ export default function MarkdownViewer(props: Props) {
 
     }, [props.mdfileName]);
 
-    const router = useRouter();
+    const navigate = useNavigate();
 
-    const onBack = useCallback(() => {
-        router.back();
-        // navigate(-1);
-    }, [router]);
+    const onBack = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
+        event.preventDefault();
+        navigate(-1);
+    }, [navigate]);
 
     const { t } = useTranslation();
 

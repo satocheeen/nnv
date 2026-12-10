@@ -16,7 +16,6 @@ export default function NotionIcon(props: Props) {
             );
         case 'file':
             return (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img className={styles.Icon} src={props.icon.file?.url} alt="icon" />
             )
         default:

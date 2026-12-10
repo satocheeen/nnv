@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-"use client"
 import { currentDatasetAtom, loadingInfoAtom } from '@/app/_jotai/operation';
 import { useAtom } from 'jotai';
 import React, { useEffect, useRef, useState } from 'react';

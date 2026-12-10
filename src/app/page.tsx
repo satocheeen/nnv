@@ -1,4 +1,3 @@
-"use client"
 import styles from "./page.module.scss";
 import { useCallback, useEffect } from "react";
 import { SettingDialog } from "./_components/setting/SettingDialog";
@@ -7,19 +6,17 @@ import { useAtomCallback } from "jotai/utils";
 import { Spinner } from "react-bootstrap";
 import { useAtom } from "jotai";
 import { loadingInfoAtom, visitedAtom } from "./_jotai/operation";
-import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
+import { useNavigate } from "react-router";
+import ControlPanel from "./_components/panel/ControlPanel";
+import Guide from "./_components/guide/Guide";
 import Graph from "./_components/chart/Graph";
 import { oAuthRedirectStateAtom } from "./_util/useApi";
 
-// const Graph = dynamic(() => import("./_components/chart/Graph"), { ssr: false });
-const ControlPanel = dynamic(() => import("./_components/panel/ControlPanel"), { ssr: false });
-const Guide = dynamic(() => import("./_components/guide/Guide"), { ssr: false });
 
 // ダイアログの二重起動を防ぐためのもの
 let settingDlgPromise: Promise<void> | null = null;
 export default function Home() {
-    const router = useRouter();
+    const navigate = useNavigate();
 
     const checkShowSettingDialog = useAtomCallback(
         useCallback(async(get) => {
@@ -46,7 +43,7 @@ export default function Home() {
     useEffect(() => {
         // 最初の訪問時はWelcome画面に遷移
         if (!visited) {
-            router.push('/welcome');
+            navigate('/welcome');
             return;
         }
         setTimeout(async() => {
@@ -57,7 +54,7 @@ export default function Home() {
             settingDlgPromise = null;
         }, 500)
 
-    }, [checkShowSettingDialog, router, visited]);
+    }, [checkShowSettingDialog, navigate, visited]);
 
     const [ loadingInfo ] = useAtom(loadingInfoAtom);
 

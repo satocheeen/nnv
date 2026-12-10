@@ -1,5 +1,5 @@
-import { Colors } from "../_define/const";
-import { NotionProperty } from "../api/get_dblist/types";
+import type { Colors } from "../_define/const";
+import type { NotionProperty } from "@/shared/api/get_dblist/types";
 
 export type NotionOauth = {
     access_token: string;
