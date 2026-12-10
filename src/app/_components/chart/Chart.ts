@@ -26,12 +26,7 @@ type Param = {
     t: TFunction;
 
     // ノード移動時のコールバック
-    onNodeMove: (args: {
-        datasetId: string;  // TODO: 親側で設定するように変更
-        dbId: string;
-        id: string;
-        position: {x: number; y: number};
-    }) => void;
+    onNodesMove: (datasetId: string, positions: DataSet['positionMap']) => void;
 
     // 再レイアウト処理開始時のコールバック
     onRelayoutStart: () => void;
@@ -75,6 +70,8 @@ export default class Chart {
     dataset: DataSet | null = null;
 
     eventH: number;
+    private pendingPositions = new Map<string, DataSet['positionMap']>();
+    private positionFrame: number | undefined;
 
     constructor(param: Param) {
         this._param = param;
@@ -160,21 +157,19 @@ export default class Chart {
         });
 
         // 位置変更記録
-        this.cy.on('position', (e) => {
-            if(e.target.isNode()) {
-                const target = e.target as NodeSingular;
-                const dbId = target.data().dbId as string;
-                if (!target.data('dbId')) {
-                    // エッジハンドルで一時的に生成されるノードは無視
-                    return;
-                }
-                // console.log('move', target.id(), target.position());
-                this._param.onNodeMove({
-                    datasetId: this.dataset?.id ?? '',
-                    dbId: dbId,
-                    id: target.id(),
-                    position: target.position(),
-                })
+        this.cy.on('position', (event) => {
+            const target = event.target;
+            const datasetId = this.dataset?.id;
+            if (!datasetId || !target.isNode()) return;
+            const dbId = target.data('dbId') as string | undefined;
+            if (!dbId) return;
+            const pending = this.pendingPositions.get(datasetId) ?? {};
+            const positions = pending[dbId] ?? (pending[dbId] = {});
+            const { x, y } = target.position();
+            positions[target.id()] = { x, y };
+            this.pendingPositions.set(datasetId, pending);
+            if (this.positionFrame === undefined) {
+                this.positionFrame = requestAnimationFrame(() => this.flushPositions());
             }
         });
 
@@ -233,7 +228,16 @@ export default class Chart {
         });
     }
 
+    private flushPositions() {
+        if (this.positionFrame !== undefined) cancelAnimationFrame(this.positionFrame);
+        this.positionFrame = undefined;
+        const pending = this.pendingPositions;
+        this.pendingPositions = new Map();
+        for (const [datasetId, positions] of pending) this._param.onNodesMove(datasetId, positions);
+    }
+
     destroy() {
+        this.flushPositions();
         console.log('destroy chart');
         EventController.removeEventListener(this.eventH);
         this.cyEh.destroy();
@@ -254,18 +258,8 @@ export default class Chart {
             return acc.concat(cur.items);
         }, [] as NodeItem[]);
 
-        this.edges = dataset.edges.filter(edge => {
-            // 両端がロード済みのものに絞る
-            const fromExist = this.items.some(item => item.id === edge.from);
-            if (!fromExist) {
-                return false;
-            }
-            const toExist = this.items.some(item => item.id === edge.to);
-            if (!toExist) {
-                return false;
-            }
-            return true;
-        });
+        const visibleIds = new Set(this.items.map(({ id }) => id));
+        this.edges = dataset.edges.filter(({ from, to }) => visibleIds.has(from) && visibleIds.has(to));
 
         // メニュー再設定
         if (this.coreMenu) {
@@ -480,70 +474,47 @@ export default class Chart {
                 
             });
 
-            // 削除されたものは削除する
-            const deletedNodes = this.cy.nodes().filter(node => {
-                if (dbId !== node.data('dbId')) {
-                    // 異なるDBの要素はチェックしない
+        });
+
+        const unplacedIds = new Set<string>();
+        let needLayoutNodes = this.cy.collection();
+        this.cy.batch(() => {
+            const visibleIds = new Set(nodeData.map(({ data }) => data.id));
+            this.cy.nodes().filter((node) => !visibleIds.has(node.id())).remove();
+
+            const addedNodes = nodeData.filter((definition) => {
+                const id = definition.data.id;
+                if (!id) return false;
+                const node = this.cy.$id(id);
+                if (node.length) {
+                    node.data(definition.data);
                     return false;
                 }
-                const hit = dbData.items.find(item => item.id === node.id());
-                return !hit;
+                if (!definition.position) unplacedIds.add(id);
+                return true;
             });
-            deletedNodes?.remove();
-        });
+            needLayoutNodes = this.cy.add(addedNodes).filter((node) => unplacedIds.has(node.id()));
 
-        // レイアウト対象
-        let needLayoutNodes = this.cy.collection();
-        nodeData.forEach(d => {
-            if (!d.data.id) {
-                return;
+            const edgeDefinitions = new Map(this.dataset?.networkDefine.relationList.map((def) => [getRelationKey(def), def]));
+            const addedEdges: cytoscape.EdgeDefinition[] = [];
+            const visibleEdgeIds = new Set<string>();
+            for (const edge of this.edges) {
+                const id = getEdgeKey(edge);
+                if (visibleEdgeIds.has(id)) continue;
+                visibleEdgeIds.add(id);
+                const arrowStyle = edgeDefinitions.get(getRelationKey(edge.def))?.arrowStyle;
+                const data = {
+                    id, source: edge.from, target: edge.to, def: edge.def,
+                    sourceArrow: arrowStyle?.from ?? 'none',
+                    targetArrow: arrowStyle?.to ?? 'none',
+                };
+                const existing = this.cy.$id(id);
+                if (existing.length) existing.data(data);
+                else addedEdges.push({ group: 'edges', data });
             }
-            const node = this.cy.$id(d.data.id);
-            if(node?.length === 0) {
-                const target = this.cy.add(d);
-                if (target && !d.position) {
-                    needLayoutNodes = needLayoutNodes?.union(target);
-                }
-            } else {
-                node?.data(d.data);
-            }
+            this.cy.edges().filter((edge) => !visibleEdgeIds.has(edge.id())).remove();
+            this.cy.add(addedEdges);
         });
-
-        // エッジ
-        this.edges.forEach(edge => {
-            const edgeDef = this.dataset?.networkDefine.relationList.find(rel => {
-                return getRelationKey(rel) === getRelationKey(edge.def);
-            });
-            
-            const newEdge = {
-                group: 'edges',
-                data: {
-                    id: getEdgeKey(edge),
-                    source: edge.from,
-                    target: edge.to,
-                    def: edge.def,
-                    sourceArrow: edgeDef?.arrowStyle?.from ? edgeDef.arrowStyle.from : 'none',
-                    targetArrow: edgeDef?.arrowStyle?.to ? edgeDef.arrowStyle.to : 'none',
-                },
-            } as cytoscape.EdgeDefinition;
-
-            const existEdge = this.cy.$id(newEdge.data.id as string);
-            if (existEdge?.length === 0) {
-                this.cy.add(newEdge);
-            } else {
-                existEdge.data(newEdge.data);
-            }
-        });
-
-        // 削除されたものは削除する
-        const delEdges = this.cy.edges().filter(edge => {
-            const exist = this.edges.some(newEdge => {
-                return newEdge.from === edge.source().id()
-                        && newEdge.to === edge.target().id();
-            });
-            return !exist;
-        });
-        delEdges?.remove();
 
         // 追加したものはレイアウト
         if (needLayoutNodes.length > 0) {
@@ -569,17 +540,12 @@ export default class Chart {
         // 1つでもfalseになっているものがあったら、フィルタ中と判断
         const isCateogoryFiltering = Object.values(filter.categories).some(val => !val);
 
-        let showNodes = this.cy.collection();// [] as NodeSingular[];
+        const items = new Map(this.items.map((item) => [item.id, item]));
+        const shownIds = new Set<string>();
         this.cy.nodes().forEach(node => {
-            if (!this.dataset) {
-                return;
-            }
             const id = node.id();
             const dbId = node.data('dbId') as string;
-            const items = Object.values(this.dataset.dataMap).reduce((acc, data) => {
-                return acc.concat(data.items);
-            }, [] as NodeItem[]);
-            const item = items.find(item => item.id === id);
+            const item = items.get(id);
             if (!item) {
                 return;
             }
@@ -617,12 +583,12 @@ export default class Chart {
                 node.ungrabify();
             }
             if (isShow) {
-                showNodes = showNodes.add(node);
+                shownIds.add(id);
             }
         });
         // 表示対象を繋ぐエッジのみ濃くする
         this.cy.edges().forEach(edge => {
-            const isShow = showNodes.contains(edge.source()) && showNodes.contains(edge.target());
+            const isShow = shownIds.has(edge.source().id()) && shownIds.has(edge.target().id());
             if (isShow) {
                 edge.addClass('show');
                 edge.selectify();
@@ -632,11 +598,6 @@ export default class Chart {
             }
         });
 
-        // フィルタが掛かった対象に対してfitさせたかったが、フィルタしながらの移動やリレーション作成時に
-        // 毎回fitされるので、ひとまずコメントアウト
-        // if (showNodes.length > 0 && showNodes.length !== this.cy.nodes().length) {
-        //     this.cy.fit(showNodes, 10);
-        // }
     }
 
     canConnect(sourceNode: NodeSingular, targetNode: NodeSingular) {

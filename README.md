@@ -92,9 +92,17 @@ Cloudflare で運用する場合は非機密の Worker 設定を `wrangler.jsonc
 
 Hono が OAuth の state を検証し、認可コードを交換します。アクセストークンは AES-256-GCM で暗号化した HttpOnly Cookie に保持します。セッションの有効期限は発行から7日で、暗号化鍵の変更時と期限切れ時は再認証が必要です。セッション Cookie は `SameSite=Strict`、OAuth の state Cookie は有効期間10分の `SameSite=Lax` です。HTTPS では両 Cookie に `Secure` と `__Host-` 接頭辞が付きます。HTTP の OAuth はループバックの開発環境に限ります。OAuth 開始と Notion API の POST は同一オリジンの `Origin` を検証します。
 
-React は `GET /api/oauth/notion/session` で認証方式、接続状態、ワークスペース情報を取得します。旧版の `notionOAuths` は起動時にブラウザーの localStorage から削除されます。保存済みデータセットは引き続き利用できます。
+React は `GET /api/oauth/notion/session` で認証方式、接続状態、ワークスペース情報を取得します。旧版の `notionOAuths` は起動時にブラウザーの localStorage から削除されます。
 
-Notion SDK は 2.2.15、Notion API は `2022-06-28` を使用します。`/api/get_image` は第4工程で対応予定です。
+## データソースと表示上限
+
+Notion SDK は `5.35.0`、Notion API は `2026-12-01` を使用します。データセットの定義、ノードのキャッシュと配置、リレーションの識別には Notion のデータソース ID を使います。選択画面には接続先のデータソースが表示され、同じデータベースに複数の候補がある場合は親データベース名も表示します。親データベース ID はデータセットに保存しません。
+
+NNV はデータソースごとに、最終更新日時が新しい順で最大10,000件を取得・表示します。10,000件を超える場合は通知し、取得範囲外のページは削除として扱いません。
+
+データソース単位の定義とキャッシュは `dataSourceDataSets` と `currentDataSourceDatasetId` に保存します。旧保存キーの `dataSets` と `currentDatasetId` は保持され、第3工程の画面では新形式のデータセットが使われます。旧形式と現行VPS版からの移行は第5工程で扱います。確認時は設定画面で新規データセットを作り、複数のデータソースを持つデータベースの候補表示、ページ取得・作成、リレーションの作成・解除をテスト用ワークスペースで確認してください。
+
+`/api/get_image` は第4工程で対応予定です。
 
 ## Version History
 ### v1.1.0-alpha (2025/01/28)

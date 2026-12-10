@@ -1,18 +1,20 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import useApi from "../_util/useApi";
-import { DataSet, DbData, DbDefine, DbDefineWithRelation, Edge, NetworkDefine, NodeItem, Property } from "@/app/_types/types";
+import { DataSet, DbDefine, DbDefineWithRelation, Edge, NetworkDefine, NodeItem } from "@/app/_types/types";
 import { useAtomCallback } from "jotai/utils";
 import { currentDatasetAtom, loadingInfoAtom } from "./operation";
 import { isSamePair, isSameProperty } from "../_util/utility";
 import { atomWithStorage } from 'jotai/utils';
 import { Confirm } from "../_components/Confirm";
+import { DATA_SOURCE_PAGE_LIMIT } from '@/shared/notion/limits';
+import type { GetDataItem } from '@/shared/api/get_data/types';
 
 type NodeItemWithPosition = NodeItem & {
     position?: {x: number; y: number};
 }
 
-export const dataSetsAtom = atomWithStorage<DataSet[]>('dataSets', []);
+export const dataSetsAtom = atomWithStorage<DataSet[]>('dataSourceDataSets', []);
 
 export default function useData() {
     const { t } = useTranslation();
@@ -40,52 +42,6 @@ export default function useData() {
      * 全プロパティの最新情報が渡されてくるように変更してもいいかもしれない
      * @returns 
      */
-    const updateFilterOptions = useAtomCallback(
-        useCallback((get, set, args: {
-            datasetId: string;
-            dbId: string;
-            properties: Property[];
-        }) => {
-
-            const currentDataset = get(currentDatasetAtom);
-            if (!currentDataset) {
-                return;
-            }
-
-            set(dataSetsAtom, cur => {
-                const newDataSets = cur.map(ds => {
-                    if (ds.id !== args.datasetId) {
-                        return ds;
-                    }
-            
-                    const newDbLiset = ds.networkDefine.dbList.map(db => {
-                        if (db.id !== args.dbId) {
-                            return db;
-                        }
-                        return Object.assign({}, db, {
-                            properties: db.properties.map(prop => {
-                                const optionInfo = args.properties.find(pps => pps.id === prop.id);
-                                if (!optionInfo) {
-                                    return prop;
-                                }
-                                return Object.assign({}, prop, {
-                                    options: optionInfo.options,
-                                });
-                            }),
-                        });
-                    });
-            
-                    return Object.assign({}, ds, {
-                        networkDefine: Object.assign({}, ds.networkDefine, {
-                            dbList: newDbLiset,
-                        }),
-                    });
-                });
-                return newDataSets;
-            })
-        }, [])
-    )
-
     const replaceDataSet = useAtomCallback(
         useCallback((get, set, args: {
             datasetId: string;
@@ -129,7 +85,7 @@ export default function useData() {
             payload.items.forEach(newItem => {
                 const index = items.findIndex(item => item.id === newItem.id);
                 if (index === -1) {
-                    items.push(newItem);
+                    items.unshift(newItem);
                 } else {
                     items.splice(index, 1, newItem);
                 }
@@ -144,42 +100,13 @@ export default function useData() {
             const newDataMap = Object.assign({}, currentDataset.dataMap);
             newDataMap[payload.dbId] = {
                 id: payload.dbId,
-                items,
-            } as DbData;
+                items: items.slice(0, DATA_SOURCE_PAGE_LIMIT),
+            };
         
             replaceDataSet({
                 datasetId: payload.datasetId,
                 dataMap: newDataMap,
                 positionMap: newPositionMap,
-            })
-
-        }, [replaceDataSet])
-    )
-
-    const removeItem = useAtomCallback(
-        useCallback((get, set, args: {
-            datasetId: string;
-            dbId: string;
-            ids: string[]; // 削除アイテムのID一覧
-        }) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                return;
-            }
-            const items = currentDataset.dataMap[args.dbId]?.items ? currentDataset.dataMap[args.dbId].items.concat() : [];
-            args.ids.forEach(deleteId => {
-                const index = items.findIndex(item => item.id === deleteId);
-                if (index !== -1) {
-                    items.splice(index, 1);
-                }
-            });
-        
-            const newDataMap = Object.assign({}, currentDataset.dataMap);
-            newDataMap[args.dbId].items = items;
-        
-            replaceDataSet({
-                datasetId: args.datasetId,
-                dataMap: newDataMap
             })
 
         }, [replaceDataSet])
@@ -248,246 +175,126 @@ export default function useData() {
         }, [replaceDataSet])
     )
 
-    const updateLastEditedTime = useAtomCallback(
-        useCallback((get, set, payload: {
-            datasetId: string;
-            dbId: string;
-            lastEditedTime: string;
-        }) => {
-            const currentDataset= get(currentDatasetAtom);
-            const newDataMap = Object.assign({}, currentDataset?.dataMap);
-            newDataMap[payload.dbId].lastEditedTime = payload.lastEditedTime;
-        
-            replaceDataSet({
-                datasetId: payload.datasetId,
-                dataMap: newDataMap
-            });
-        
-        }, [replaceDataSet])
-    )
+    const updatePositions = useAtomCallback(
+        useCallback((get, set, datasetId: string, updates: DataSet['positionMap']) => {
+            set(dataSetsAtom, (datasets) => datasets.map((dataset) => {
+                if (dataset.id !== datasetId) return dataset;
+                const positionMap = { ...dataset.positionMap };
+                for (const [sourceId, positions] of Object.entries(updates)) {
+                    positionMap[sourceId] = { ...positionMap[sourceId], ...positions };
+                }
+                return { ...dataset, positionMap };
+            }));
+        }, [])
+    );
 
-    const updatePosition = useAtomCallback(
-        useCallback((get, set, payload: {
-            datasetId: string;
-            dbId: string;
-            id: string;
-            position: {
-                x: number;
-                y: number;
-            };
-        }) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                return;
-            }
-            const index = currentDataset.dataMap[payload.dbId]?.items.findIndex(item => item.id === payload.id);
-            if (index === -1) {
-                return;
-            }
-            const newPositionMap = Object.assign({}, currentDataset.positionMap);
-            if (newPositionMap[payload.dbId] === undefined) {
-                newPositionMap[payload.dbId] = {};
-            }
-            newPositionMap[payload.dbId][payload.id] = payload.position;
-        
-            replaceDataSet({
-                datasetId: payload.datasetId,
-                positionMap: newPositionMap,
-            });
-                
-        }, [replaceDataSet])
-    )
-
-    // 1DBのデータ読み込み
     const loadDbData = useAtomCallback(
-        useCallback(async(get, set, dbDefine: DbDefineWithRelation) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                console.warn('選択中データセットなし');
-                return;
-            }
-            
-            console.log('★loadData★', dbDefine);
-        
-            const target = currentDataset.dataMap[dbDefine.id] as DbData | undefined;
-        
-            // フィルタ選択肢の更新
-            const options = await api.getOptions({dbDefine});
-            if (options.filterPropertyDefines.length > 0) {
-                const properties = options.filterPropertyDefines.map(fpd => {
-                    return {
-                        id: fpd.propertyId,
-                        name: fpd.propertyName,
-                        type: 'multi_select',   // TODO: とりあえず
-                        options: fpd.options,
-                    } as Property;
-                })
-                updateFilterOptions({
-                    datasetId: currentDataset.id,
-                    dbId: dbDefine.id,
-                    properties,
-                })
-                console.log('get new filter');
-            }
-        
-            // 取得済みのID一覧
-            const ids = !target ? [] : target.items.map(item => item.id);
-        
-            // 削除アイテムを取得
-            if (ids.length > 0) {
-                const data = await api.getDeleted({
-                    dbDefine,
-                    existIds: ids,
-                    lastEditedTime: target?.lastEditedTime,
-                });
-                console.log('get_deleted', data);
-                // アイテム削除
-                if (data.length > 0) {
-                    removeItem({
-                        datasetId: currentDataset.id,
-                        dbId: dbDefine.id,
-                        ids: data,
-                    })
-                }
-            }
-        
-            // 追加、更新アイテムを取得
-            const items = [] as NodeItem[];
-            let nextCursor = undefined as undefined | string;
-            let lastEditedTime = undefined as undefined | string;
-            do {
-                const apiResult = await api.getData({
-                        dbDefine,
-                        nextCursor,
-                        lastEditedTime: target?.lastEditedTime,
-                    },
-                );
-                console.log('get_data', apiResult);
-                // DBの最終更新日時を保持（小さい方を保持する）
-                if (lastEditedTime === undefined || lastEditedTime.localeCompare(apiResult.lastEditedTime) > 0) {
-                    lastEditedTime = apiResult.lastEditedTime;
-                }
-                const myItems = apiResult.items.map(item => {
-                    return {
-                        id: item.id,
-                        name: item.name,
-                        filterPropertyValue: item.filterPropertyValue,
-                        urlPropertyValue: item.urlPropertyValue,
-                        url: item.url,
-                        lastEditedTime: item.lastEditedTime,
-                        imageGotFlag: false,
-                    } as NodeItem;
-                });
-                Array.prototype.push.apply(items, myItems);
-        
-                // エッジ
-                const edges = [] as Edge[];
-                const delEdges = [] as Edge[];
-                apiResult.items.forEach(item => {
-                    const from = item.id;
-                    // 削除対象を抽出
-                    // fromが属する現在のrelationを取得
-                    const prevEdges = currentDataset.edges.filter(edge => edge.from === from);
-                    const myDelEdges = prevEdges.filter(edge => {
-                        // 新にも存在するか
-                        const exist = item.relations.some(rel => {
-                            if (rel.relColId !== edge.def.from.propertyId) {
-                                return false;
-                            }
-                            return rel.ids.indexOf(edge.to) !== -1;
-                        });
-                        return !exist;
-                    });
-                    if (myDelEdges.length > 0) {
-                        Array.prototype.push.apply(delEdges, myDelEdges);
-                    }
-        
-                    item.relations.forEach(rel => {
-                        const relDef = currentDataset.networkDefine.relationList.find(rl => {
-                            return rl.from.dbId === dbDefine.id && rl.from.propertyId === rel.relColId;
-                        });
-                        if (!relDef) {
-                            console.warn('relDef not found');
-                            return;
-                        }
-                        rel.ids.forEach(toId => {
-                            edges.push({
-                                def: relDef,
-                                from,
-                                to: toId,
-                            });
-                        })
-                    })
-                });
-        
-                if (myItems.length > 0) {
-                    addItems({
-                        datasetId: currentDataset.id,
-                        dbId: dbDefine.id,
-                        items: myItems,
-                    })
-                }
-                if (edges.length > 0) {
-                    addEdges({
-                        datasetId: currentDataset.id,
-                        edges,
-                    })
-                }
-                if (delEdges.length > 0) {
-                    removeEdges({
-                        datasetId: currentDataset.id,
-                        edges: delEdges,
-                    })
-                }
-        
-                // 続きがあるなら、続きを取得
-                nextCursor = apiResult.nextCursor === null ? undefined : apiResult.nextCursor;
-            } while(nextCursor);
-        
-            // DB更新日時を保持
-            if (lastEditedTime) {
-                updateLastEditedTime({
-                    datasetId: currentDataset.id,
-                    dbId: dbDefine.id,
-                    lastEditedTime,
-                })
-            }
-        }, [api, updateFilterOptions, removeItem, addItems, addEdges, removeEdges, updateLastEditedTime])
-    )
-        
+        useCallback(async (get, set, dataset: DataSet, dbDefine: DbDefineWithRelation) => {
+            const workspaceId = dataset.networkDefine.workspaceId;
+            const options = await api.getOptions({ dbDefine }, workspaceId);
+            const pages = new Map<string, GetDataItem>();
+            let nextCursor: string | undefined;
+            let limitExceeded = false;
+            let received = 0;
 
-    /**
-     * 最新のデータ取得
-     * @returns 
-     */
-    const loadLatestData = useAtomCallback(
-        useCallback(async(get, set) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                console.warn('選択中データセットなし');
-                return;
-            }
-            for(const dbDefine of currentDataset.networkDefine.dbList) {
-                try {
-                    const def = createDbDefineWithRelation(dbDefine);
-                    const status =  t('Loading', {name: dbDefine.name });
-                    set(loadingInfoAtom, {
-                        loading: true,
-                        status,
-                    })
-                    await loadDbData(def);
-                } catch(e) {
-                    console.warn('データ取得エラー', JSON.parse(JSON.stringify(dbDefine)), e);
-                    throw e;
-                } finally {
-                    set(loadingInfoAtom, {
-                        loading: false,
-                    })
+            do {
+                const response = await api.getData({
+                    dbDefine,
+                    nextCursor,
+                    pageSize: Math.min(100, DATA_SOURCE_PAGE_LIMIT - received),
+                    queryPropertyIds: options.queryPropertyIds,
+                }, workspaceId);
+                for (const item of response.items) {
+                    if (received === DATA_SOURCE_PAGE_LIMIT) {
+                        limitExceeded = true;
+                        break;
+                    }
+                    received++;
+                    const page = item.hasMoreRelations
+                        ? (await api.getSingleData({ dbDefine, id: item.id }, workspaceId)).item
+                        : item;
+                    pages.set(page.id, page);
                 }
+                limitExceeded ||= response.limitExceeded || (received === DATA_SOURCE_PAGE_LIMIT && response.hasMore);
+                nextCursor = response.nextCursor ?? undefined;
+            } while (nextCursor && received < DATA_SOURCE_PAGE_LIMIT);
+
+            set(dataSetsAtom, (datasets) => datasets.map((current) => {
+                if (current.id !== dataset.id || current.networkDefine.workspaceId !== workspaceId) return current;
+                const source = current.networkDefine.dbList.find(({ id }) => id === dbDefine.id);
+                const original = dataset.networkDefine.dbList.find(({ id }) => id === dbDefine.id);
+                if (!source || source.properties !== original?.properties
+                    || current.networkDefine.relationList !== dataset.networkDefine.relationList) return current;
+
+                const previous = new Map(current.dataMap[dbDefine.id]?.items.map((item) => [item.id, item]));
+                const definitions = new Map(current.networkDefine.relationList
+                    .filter(({ from }) => from.dbId === dbDefine.id)
+                    .map((definition) => [definition.from.propertyId, definition]));
+                const edges = current.edges.filter(({ def, to }) =>
+                    def.from.dbId !== dbDefine.id && (limitExceeded || def.to.dbId !== dbDefine.id || pages.has(to)));
+                const items: NodeItem[] = [];
+                for (const page of pages.values()) {
+                    const oldItem = previous.get(page.id);
+                    const { relations, hasMoreRelations, ...fields } = page;
+                    items.push(oldItem?.lastEditedTime === page.lastEditedTime
+                        ? { ...oldItem, ...fields }
+                        : { ...fields, imageGotFlag: false });
+                    for (const relation of relations) {
+                        const def = definitions.get(relation.relColId);
+                        if (!def) continue;
+                        for (const to of relation.ids) edges.push({ def, from: page.id, to });
+                    }
+                }
+
+                const filterOptions = new Map(options.filterPropertyDefines.map((property) => [property.propertyId, property.options]));
+                return {
+                    ...current,
+                    networkDefine: {
+                        ...current.networkDefine,
+                        dbList: current.networkDefine.dbList.map((item) => item.id === source.id ? {
+                            ...item,
+                            properties: item.properties.map((property) => {
+                                const options = filterOptions.get(property.id);
+                                if (options && property.type === 'select') {
+                                    return { ...property, select: { ...property.select, options } };
+                                }
+                                if (options && property.type === 'multi_select') {
+                                    return { ...property, multi_select: { ...property.multi_select, options } };
+                                }
+                                return property;
+                            }),
+                        } : item),
+                    },
+                    // This is the visible snapshot. Unseen rows at the cap are not confirmed deletions.
+                    // Keep their saved positions for future snapshots.
+                    dataMap: { ...current.dataMap, [dbDefine.id]: { id: dbDefine.id, items } },
+                    edges,
+                };
+            }));
+            return limitExceeded;
+        }, [api])
+    );
+
+    // 最新のデータ取得
+    const loadLatestData = useAtomCallback(
+        useCallback(async (get, set) => {
+            const dataset = get(currentDatasetAtom);
+            if (!dataset) return;
+
+            let limitExceeded = false;
+            try {
+                for (const source of dataset.networkDefine.dbList) {
+                    if (get(currentDatasetAtom)?.id !== dataset.id) break;
+                    const def = createDbDefineWithRelation(source);
+                    set(loadingInfoAtom, { loading: true, status: t('Loading', { name: source.name }) });
+                    limitExceeded = await loadDbData(dataset, def) || limitExceeded;
+                }
+            } finally {
+                set(loadingInfoAtom, { loading: false });
+                if (limitExceeded) void Confirm.call({ message: t('Data_Source_Page_Limit') });
             }
-    
         }, [createDbDefineWithRelation, loadDbData, t])
-    )
+    );
 
     const updateItemImageBase64 = useAtomCallback(
         useCallback((get, set, payload: {
@@ -658,13 +465,16 @@ export default function useData() {
                     dbId: target.id,
                     items: [ addItem ],
                 })
+                if ((currentDataset.dataMap[target.id]?.items.length ?? 0) >= DATA_SOURCE_PAGE_LIMIT) {
+                    void Confirm.call({ message: t('Data_Source_Page_Limit') });
+                }
             } finally {
                 set(loadingInfoAtom, {
                     loading: false,
                 })
             }
     
-        }, [api, createDbDefineWithRelation, addItems])
+        }, [api, createDbDefineWithRelation, addItems, t])
     )
 
     /**
@@ -765,7 +575,7 @@ export default function useData() {
         updateNetworkDefine,
         removeNetworkDefine,
         updateDatasetName,
-        updatePosition,
+        updatePositions,
     }
 
 }

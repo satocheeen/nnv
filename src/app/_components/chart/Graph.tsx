@@ -25,7 +25,7 @@ export default function Graph() {
     const [ , setTempGuide ] = useAtom(tempGuideAtom);
     const [ , setLoadingInfo ] = useAtom(loadingInfoAtom);
     const { operatedGuide } = useGuide();
-    const { updatePosition, createRelation, removeRelation } = useData();
+    const { updatePositions, createRelation, removeRelation } = useData();
     const [ createPageDialogTarget, setCreatePageDialogTarget ] = useState<CreatePageDialogTarget|null>(null);
 
     // Cytoscape初期化
@@ -54,9 +54,7 @@ export default function Graph() {
                 },
                 operatedGuide,
             },
-            onNodeMove(args) {
-                updatePosition(args);
-            },
+            onNodesMove: updatePositions,
             onRelayoutStart() {
                 setLoadingInfo({
                     loading: true,
@@ -96,12 +94,20 @@ export default function Graph() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Datasetに変更が加わったら、チャート再描画
-    useWatch(currentDataset, val => {
-        console.log('currentDatasetChanged');
-        chartRef.current?.setDataset(val ?? null);
-        chartRef.current?.redraw();
-    })
+    useEffect(() => {
+        const chart = chartRef.current;
+        if (!chart) return;
+        const previous = chart.dataset;
+        if (currentDataset && previous?.id === currentDataset.id
+            && previous.networkDefine === currentDataset.networkDefine
+            && previous.dataMap === currentDataset.dataMap && previous.edges === currentDataset.edges) {
+            // The chart already moved these nodes. Keep the saved positions without redrawing.
+            chart.dataset = currentDataset;
+            return;
+        }
+        chart.setDataset(currentDataset ?? null);
+        chart.redraw();
+    }, [currentDataset]);
 
     useWatch(filter, val => {
         // 表示非表示を切り替え

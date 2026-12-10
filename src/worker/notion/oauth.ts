@@ -5,6 +5,8 @@ import type { WorkerEnv } from '../env';
 import { errorType, logBackendWarning } from '../logging';
 import { cookieOptions, importSessionKey, isSameOrigin, setNotionSession } from './session';
 
+import { NOTION_API_VERSION } from './client';
+
 const stateCookie = 'nnv-notion-oauth-state';
 
 function getOAuthConfig(c: Context<WorkerEnv>) {
@@ -79,6 +81,7 @@ async function completeNotionOAuth(c: Context<WorkerEnv>) {
             headers: {
                 Authorization: `Basic ${btoa(`${config.clientId}:${config.secret}`)}`,
                 'Content-Type': 'application/json',
+                'Notion-Version': NOTION_API_VERSION,
             },
             body: JSON.stringify({
                 grant_type: 'authorization_code',

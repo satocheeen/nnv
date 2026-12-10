@@ -132,9 +132,9 @@ export default function useSetting(props: Props) {
                     console.warn('想定外')
                     return null;
                 };
-                const relDbId = p.relation.database_id;
-                const relDbPropertyName = p.relation.type === 'dual_property' ? p.relation.dual_property.synced_property_name : p.name;
-                const relDbPropertyId = p.relation.type === 'dual_property' ? p.relation.dual_property.synced_property_id : p.id;
+                const relDbId = p.relation.data_source_id;
+                const relDbPropertyName = p.relation.dual_property?.synced_property_name ?? p.name;
+                const relDbPropertyId = p.relation.dual_property?.synced_property_id ?? p.id;
                 const relDb = targetWorkspaceDbList.find(db => db.id === relDbId);
                 if (!relDb) {
                     console.warn('DBなし', relDbId);
@@ -168,7 +168,7 @@ export default function useSetting(props: Props) {
             if (!target) return;
             const targetProp = target.properties.find(prop => prop.id === key.propertyId);
             if (targetProp?.type !== 'relation') return;
-            return targetProp.relation.database_id;
+            return targetProp.relation.data_source_id;
         }).reduce((acc, cur) => {
             if (!cur) return acc;
             if (acc.includes(cur)) return acc;

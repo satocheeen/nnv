@@ -23,8 +23,8 @@ const resources = {
             'Property': 'Property',
             'No_Target': 'No Target',
 
-            'Msg_Select_Database': 'Select a database. (There are the databases which have relation property)',
-            'Msg_Select_Database_Sup': 'You nedd to auth both of relative databases',
+            'Msg_Select_Database': 'Select a data source with a relation property.',
+            'Msg_Select_Database_Sup': 'Give the integration access to the databases that contain the related data sources.',
             'Msg_Auth_Database': 'Authorize the Notion',
             'Msg_Select_Relation': 'Select relations.',
             'Msg_Select_UsingProperties': 'Select using properties.  (multi-select or select properies -> filter feature, url properties -> link to the url by context menu.)',
@@ -52,6 +52,7 @@ const resources = {
 
             'Guide_CreateRelation': 'Select the target node to relate.',
 
+            'Data_Source_Page_Limit': 'A data source contains more than 10,000 pages. Up to 10,000 pages are displayed.',
             'Error_GetData': 'Failed to get the datas. Please confirm your databases whether exist and authorized.',
             'Error_GetDbList': 'Failed to get your database info.  Please retry after waiting for a while.',
             'Error_CreatePage': 'Failed to create the page. Please confirm your databases whether exist and authorized.',
@@ -83,8 +84,8 @@ const resources = {
             'Property': '項目',
             'No_Target': '選択可能項目なし',
 
-            'Msg_Select_Database': 'データーベースを選択してください。（一覧には連携項目のあるデータベースが表示されています）',
-            'Msg_Select_Database_Sup': '連携しているデータベース両方に対して権限を付与してください',
+            'Msg_Select_Database': 'リレーション項目のあるデータソースを選択してください。',
+            'Msg_Select_Database_Sup': 'リレーションでつながるデータソースの親データベースに権限を付与してください。',
             'Msg_Auth_Database': 'Notionの認証を行う',
             'Msg_Select_Relation': 'リレーション項目を選択してください',
             'Msg_Select_UsingProperties': '使用する項目を選択してください（選択項目→フィルタ機能、URL項目→コンテキストメニューからURL先を開けます）',
@@ -112,6 +113,7 @@ const resources = {
 
             'Guide_CreateRelation': 'リレーション先を選択してください。',
 
+            'Data_Source_Page_Limit': 'データが10,000件を超えているため、最大10,000件まで表示します。',
             'Error_GetData': 'データ取得に失敗しました。データベースが存在していることと権限が付与されていることを確認してください',
             'Error_GetDbList': 'データベース情報取得に失敗しました。しばらく時間を置いてから再度試してください',
             'Error_CreatePage': 'ページ作成に失敗しました。データベースに権限が付与されていることを確認してください',

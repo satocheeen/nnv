@@ -1,0 +1,1 @@
+export const DATA_SOURCE_PAGE_LIMIT = 10_000;

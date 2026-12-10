@@ -1,100 +1,71 @@
+import type { PageObjectResponse } from '@notionhq/client';
+import { isFullPage } from '@notionhq/client';
+import type { DbDefineWithRelation } from '@/app/_types/types';
+import type { GetDataItem, GetDataParam, GetDataResult } from '@/shared/api/get_data/types';
+import { DATA_SOURCE_PAGE_LIMIT } from '@/shared/notion/limits';
 import { createNotionClient } from '../client';
-import { type PageObjectResponse } from '@notionhq/client/build/src/api-endpoints';
-import { type GetDataItem, type GetDataParam, type GetDataResult } from '@/shared/api/get_data/types';
-import { type DbDefineWithRelation } from '@/app/_types/types';
+import { isRelationTruncated } from '../relationValues';
+import { getQuerySchema } from '../get_options/get_options';
 
-export const getData = async(token: string, param: GetDataParam): Promise<GetDataResult> => {
+export async function getData(token: string, param: GetDataParam): Promise<GetDataResult> {
     const notion = createNotionClient(token);
-    
-    const dbDef = await notion.databases.retrieve({
-        database_id: param.dbDefine.id,
-    });
-    const myPage = await notion.databases.query({
-        database_id: param.dbDefine.id,
-        page_size: 30,
+    const filterProperties = param.queryPropertyIds ?? (await getQuerySchema(notion, param.dbDefine)).queryPropertyIds;
+    const pageSize = Math.min(100, param.pageSize ?? 100, DATA_SOURCE_PAGE_LIMIT);
+    if (!Number.isInteger(pageSize) || pageSize < 1) throw new Error('Invalid page size');
+
+    const result = await notion.dataSources.query({
+        data_source_id: param.dbDefine.id,
+        filter_properties: filterProperties,
+        result_type: 'page',
+        page_size: pageSize,
         start_cursor: param.nextCursor,
-        sorts: [
-            {
-                timestamp: 'last_edited_time',
-                direction: 'descending',
-            }
-        ]
+        sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }],
     });
-    
-    const items = [] as GetDataItem[];
-    let nextCursor = myPage.next_cursor;
-    for (const page of myPage.results) {
-        if (page.object !== 'page') continue;
-        if (!('properties' in page)) continue;
-        if (param.lastEditedTime) {
-            const isBreak = page.last_edited_time.localeCompare(param.lastEditedTime) <= 0;
-            if (isBreak) {
-                nextCursor = null;
-                break;
-            }
-        }
+    if (result.has_more && !result.next_cursor) throw new Error('Missing Notion query cursor');
 
-        // logger.debug(page.properties);
-
-        const item = await createItem(param.dbDefine, page);
-        items.push(item);
-    }
-    
+    const pages = result.results.filter(isFullPage);
+    if (pages.length !== result.results.length) throw new Error('Notion returned partial pages');
     return {
-        items,
-        hasMore: myPage.has_more,
-        nextCursor,
-        lastEditedTime: 'last_edited_time' in dbDef ? dbDef.last_edited_time : '',
-    }
+        items: pages.map((page) => createItem(param.dbDefine, page)),
+        hasMore: result.has_more,
+        nextCursor: result.next_cursor,
+        limitExceeded: result.request_status?.type === 'incomplete',
+    };
 }
 
-export const createItem = async(define: DbDefineWithRelation, page: PageObjectResponse) => {
-    // const image = await getImageUrl(page.id);
+export function createItem(define: DbDefineWithRelation, page: PageObjectResponse): GetDataItem {
+    const properties = Object.values(page.properties);
+    const title = properties.find((property) => property.type === 'title');
+    const filterPropertyValue: GetDataItem['filterPropertyValue'] = {};
+    const urlPropertyValue: GetDataItem['urlPropertyValue'] = {};
+    const selected = new Set(define.properties.map(({ id }) => id));
 
-    const titleCol = Object.values(page.properties).find(prop => prop.type === 'title');
-    const title = titleCol?.title.map(t=>t.plain_text).join() ?? '';
-
-    // フィルタに使用する項目情報
-    const filterPropertyValue = {} as {[propertyId: string]: string[]};
-    const urlPropertyValue = {} as {[propertyId: string]: string};
-
-    define.properties.forEach(defProp => {
-        const targetProperty = Object.values(page.properties).find(prop => prop.id === defProp.id);
-        if (targetProperty?.type === 'select') {
-            const category = targetProperty.select;
-            if (category) {
-                filterPropertyValue[defProp.id] = [category?.id as string];
-            }
-        } else if(targetProperty?.type === 'multi_select') {
-            const categories = targetProperty.multi_select;
-            filterPropertyValue[defProp.id] = categories.map(category => category.id as string);
-        } else if(targetProperty?.type === 'url') {
-            if (targetProperty.url) {
-                urlPropertyValue[defProp.id] = targetProperty.url;
-            }
+    for (const property of properties) {
+        if (!selected.has(property.id)) continue;
+        if (property.type === 'select' && property.select?.id) {
+            filterPropertyValue[property.id] = [property.select.id];
+        } else if (property.type === 'multi_select') {
+            filterPropertyValue[property.id] = property.multi_select.flatMap(({ id }) => id ? [id] : []);
+        } else if (property.type === 'url' && property.url) {
+            urlPropertyValue[property.id] = property.url;
         }
-    })
+    }
 
-    const result = {
+    const relations = [];
+    let hasMoreRelations = false;
+    for (const property of properties) {
+        if (property.type !== 'relation' || !define.relationColIds.includes(property.id)) continue;
+        if (isRelationTruncated(property)) hasMoreRelations = true;
+        relations.push({ relColId: property.id, ids: property.relation.map(({ id }) => id) });
+    }
+    return {
         id: page.id,
-        name: title,
+        name: title?.title.map((part) => part.plain_text).join('') ?? '',
         filterPropertyValue,
         urlPropertyValue,
-        // image: image === null ? undefined : image,
         url: page.url,
         lastEditedTime: page.last_edited_time,
-    } as GetDataItem;
-
-    result['relations'] = define.relationColIds?.map(colId => {
-        const relationCol = Object.values(page.properties).find(prop => prop.id === colId);
-        if (relationCol?.type !== 'relation') {
-            throw new Error('想定外')
-        } 
-        return {
-            relColId: colId,
-            ids: relationCol ? relationCol.relation.map(r => r.id) : [],
-        };
-    })
-
-    return result;
+        relations,
+        hasMoreRelations,
+    };
 }

@@ -64,7 +64,8 @@ export default function SelectDatabaseBody(props: Props) {
     }, []);
 
     const selectedWorkspace = workspaceList.find((workspace) => workspace.workspaceId === selectedDb?.workspaceId);
-    const okable = selectedWorkspace?.dbDefines.some((db) => db.id === selectedDb?.dbId) ?? false;
+    const okable = selectedWorkspace?.dbDefines.some((db) =>
+        db.id === selectedDb?.dbId && db.properties.some((property) => property.type === 'relation')) ?? false;
 
     const onOk = useCallback(() => {
         if (okable && selectedDb && selectedWorkspace) {
@@ -109,13 +110,13 @@ export default function SelectDatabaseBody(props: Props) {
                             <ListGroupItem key={workspace.workspaceId}>
                                 {workspace.workspaceName}
                                 <ListGroup>
-                                    {workspace.dbDefines.map(db => {
+                                    {workspace.dbDefines.filter((db) => db.properties.some((property) => property.type === 'relation')).map(db => {
                                         return (
                                             <ListGroupItem action key={db.id} onClick={()=>onDbSelect(workspace.workspaceId, db)} active={selectedDb?.workspaceId === workspace.workspaceId && selectedDb?.dbId===db.id}>
                                                 {db.icon &&
                                                     <NotionIcon icon={db.icon} />
                                                 }
-                                                {db.name}
+                                                {workspace.databaseNames[db.id] ? `${db.name} (${workspace.databaseNames[db.id]})` : db.name}
                                             </ListGroupItem>
                                         )
                                     })}

@@ -1,40 +1,18 @@
 import { createNotionClient } from '../client';
-import { type CreatePageParam } from '@/shared/api/create_page/types';
-import { type CreatePageParameters } from '@notionhq/client/build/src/api-endpoints';
+import type { CreatePageParam } from '@/shared/api/create_page/types';
 
-export const createPage = async(token: string, param: CreatePageParam) => {
-        try {
-        const notion = createNotionClient(token);
-        
-        const dbinfo = await notion.databases.retrieve({
-            database_id: param.dbDefine.id,
-        });
-        const titleColName = Object.values(dbinfo.properties).find(prop => prop.type === 'title')?.name as string;
-        const properties = {} as CreatePageParameters['properties'];
-        properties[titleColName] = {
-            title: [
-                {
-                    type: 'text',
-                    text: {
-                        content: param.title,
-                    }
-                }
-            ]
-        };
-    
-        const result = await notion.pages.create({
-            parent: {
-                database_id: param.dbDefine.id,
-            },
-            properties,
-        });
+export async function createPage(token: string, param: CreatePageParam) {
+    const notion = createNotionClient(token);
+    const dataSourceId = param.dbDefine.id;
+    const schema = await notion.dataSources.retrieve({ data_source_id: dataSourceId });
+    if (!('properties' in schema)) throw new Error('Data source schema is unavailable');
 
-        return {
-            result: 'ok',
-            id: result.id,
-        };
+    const titleProperty = Object.values(schema.properties).find((property) => property.type === 'title');
+    if (!titleProperty) throw new Error('Data source has no title property');
 
-    } catch(e) {
-        throw e;
-    }
+    const result = await notion.pages.create({
+        parent: { type: 'data_source_id', data_source_id: dataSourceId },
+        properties: { [titleProperty.id]: { title: [{ type: 'text', text: { content: param.title } }] } },
+    });
+    return { result: 'ok', id: result.id };
 }

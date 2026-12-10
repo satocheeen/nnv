@@ -1,8 +1,14 @@
-import type { DbDefine } from "@/app/_types/types";
+import type { DbDefine } from '@/app/_types/types';
 
 export type GetDeletedParam = {
     dbDefine: DbDefine;
     existIds: string[];
-    lastEditedTime?: string;
-}
-export type GetDeletedResult = string[];
+    nextCursor?: string;
+};
+
+export type GetDeletedResult = {
+    // While nextCursor is set, these are candidates rather than confirmed deletions.
+    missingIds: string[];
+    nextCursor: string | null;
+    limitExceeded: boolean;
+};

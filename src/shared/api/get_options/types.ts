@@ -9,6 +9,7 @@ export type GetOptionsParam = {
 }
 export type GetOptionsResult = {
     filterPropertyDefines: FilterPropertyDefine[];
+    queryPropertyIds: string[];
 }
 export type FilterPropertyDefine = {
     propertyId: string;

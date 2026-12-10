@@ -4,7 +4,6 @@ import type { NotionProperty } from "@/shared/api/get_dblist/types";
 export type DbData = {
     id: string;
     items: NodeItem[];
-    lastEditedTime?: string;
 }
 export type NodeItem = {
     id: string;
@@ -28,8 +27,8 @@ export type DataSet = {
     id: string;
     name: string;
     networkDefine: NetworkDefine;
-    dataMap: {[id: string]: DbData}; // key=DBのID
-    positionMap: {[id: string]: PositionData}; // key=DBのID
+    dataMap: {[id: string]: DbData}; // key=データソースID
+    positionMap: {[id: string]: PositionData}; // key=データソースID
     edges: Edge[];
 }
 
@@ -47,8 +46,8 @@ export type NetworkDefine = {
 }
 
 export type DbDefine = {
-    id: string; // DBのID
-    name: string; // DB名
+    id: string; // Notion データソースID
+    name: string; // データソース名
     icon: Icon | null;
     nodeStyle?: string;  // ノードスタイル
     properties: NotionProperty[]; //Property[];
@@ -77,7 +76,7 @@ export type RelationDefine = RelationDefineKey & {
     };
 }
 
-// プロパティ項目を一意に定めるための情報
+// データソースIDとプロパティIDで項目を識別
 export type PropertyKey = {
     dbId: string;
     propertyId: string;

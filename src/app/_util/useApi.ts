@@ -6,7 +6,6 @@ import type { DbInfo, WorkspaceInfo } from "@/shared/api/get_dblist/types";
 import type { GetOptionsParam, GetOptionsResult } from "@/shared/api/get_options/types";
 import type { GetDataParam, GetDataResult } from "@/shared/api/get_data/types";
 import type { GetSingleDataParam, GetSingleDataResult } from "@/shared/api/get_singledata/types";
-import type { GetDeletedParam, GetDeletedResult } from "@/shared/api/get_deleted/types";
 import type { CreatePageParam, CreatePageResult } from "@/shared/api/create_page/types";
 import type { CreateRelationParam, CreateRelationResult } from "@/shared/api/create_relation/types";
 import type { RemoveRelationParam } from "@/shared/api/remove_relation/types";
@@ -66,6 +65,7 @@ export default function useApi() {
         return [{
             workspaceId: workspace.id,
             workspaceName: workspace.name,
+            databaseNames: Object.fromEntries(dbInfos.flatMap((db) => db.databaseName ? [[db.id, db.databaseName]] : [])),
             dbDefines: dbInfos.map((db) => ({
                 id: db.id,
                 name: db.title,
@@ -79,23 +79,18 @@ export default function useApi() {
      * get_options
      * 指定のデータベースのフィルタ項目の選択肢一覧を返す
      */
-    const getOptions = (param: GetOptionsParam) => apiAction<GetOptionsResult>('get_options', param);
+    const getOptions = (param: GetOptionsParam, workspaceId?: string) => apiAction<GetOptionsResult>('get_options', param, workspaceId);
 
     /**
      * get_data
      * 指定のデータベースの最新データを取得する
      */
-    const getData = (param: GetDataParam) => apiAction<GetDataResult>('get_data', param);
+    const getData = (param: GetDataParam, workspaceId?: string) => apiAction<GetDataResult>('get_data', param, workspaceId);
 
     /**
      * get_singledata
      */
-    const getSingleData = (param: GetSingleDataParam) => apiAction<GetSingleDataResult>('get_singledata', param);
-
-    /**
-     * get_deleted
-     */
-    const getDeleted = (param: GetDeletedParam) => apiAction<GetDeletedResult>('get_deleted', param);
+    const getSingleData = (param: GetSingleDataParam, workspaceId?: string) => apiAction<GetSingleDataResult>('get_singledata', param, workspaceId);
 
     /**
      * create_page
@@ -123,7 +118,6 @@ export default function useApi() {
         getOptions,
         getData,
         getSingleData,
-        getDeleted,
         createPage,
         createRelation,
         removeRelation,

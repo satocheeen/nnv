@@ -7,13 +7,14 @@ import type { DbDefineWithRelation, Relation } from "@/app/_types/types";
 export type GetDataParam = {
     dbDefine: DbDefineWithRelation;
     nextCursor?: string;
-    lastEditedTime?: string;
+    pageSize?: number;
+    queryPropertyIds?: string[];
 }
 export type GetDataResult = {
     items: GetDataItem[];
     hasMore: boolean;
     nextCursor: string | null;
-    lastEditedTime: string; // DBの最終更新日時
+    limitExceeded: boolean;
 }
 export type GetDataItem = {
     id: string;
@@ -25,4 +26,5 @@ export type GetDataItem = {
     url: string;
     lastEditedTime: string;
     relations: Relation[];
+    hasMoreRelations: boolean;
 }

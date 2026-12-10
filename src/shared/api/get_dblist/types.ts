@@ -1,22 +1,29 @@
-import type { DbDefine, Icon } from "@/app/_types/types";
-import type { DatabaseObjectResponse } from "@notionhq/client/build/src/api-endpoints";
+import type { DbDefine, Icon, OptionItem } from '@/app/_types/types';
 
 export type DbInfo = {
-    id: string;
+    id: string; // Notion data source ID
     icon: Icon | null;
     title: string;
-    properties: {[name: string]: NotionProperty};
-}
+    databaseName?: string; // Display only
+    properties: { [name: string]: NotionProperty };
+};
+
 export type WorkspaceInfo = {
     workspaceId: string;
     workspaceName: string;
     dbDefines: DbDefine[];
-}
+    databaseNames: Record<string, string>;
+};
 
-export type NotionProperty = Extract<DatabaseObjectResponse['properties'][0],
-    { type: 'relation'}
-    | { type: 'multi_select' }
-    | { type: 'select' }
-    | { type: 'title' }
-    | { type: 'url' }
->
+export type NotionProperty = { id: string; name: string } & (
+    | { type: 'title' | 'url' }
+    | { type: 'select'; select: { options: OptionItem[] } }
+    | { type: 'multi_select'; multi_select: { options: OptionItem[] } }
+    | {
+        type: 'relation';
+        relation: {
+            data_source_id: string;
+            dual_property?: { synced_property_id: string; synced_property_name: string };
+        };
+    }
+);
