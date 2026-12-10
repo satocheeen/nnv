@@ -1,4 +1,4 @@
-@import '@/app/_styles/global.scss';
+@use '@/app/_styles/global.scss' as *;
 .ControlArea {
     position: fixed;
     z-index: 10;

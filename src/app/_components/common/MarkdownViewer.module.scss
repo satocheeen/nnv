@@ -1,4 +1,4 @@
-@import '../../_styles/global.scss';
+@use '../../_styles/global.scss' as *;
 
 .Container {
     max-width: 100vw;
