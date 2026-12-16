@@ -1,0 +1,27 @@
+{
+  "images": [
+    {
+      "name": "jpeg-320",
+      "url": "https://raw.githubusercontent.com/mdn/learning-area/21973263ba859ff3477919087b488157f9d618a6/html/multimedia-and-embedding/responsive-images/elva-fairy-320w.jpg"
+    },
+    {
+      "name": "jpeg-1000",
+      "url": "https://raw.githubusercontent.com/standardagents/sip/c3886f2ef90ffb7ffa811fb16d608ee1dda1d1f8/docs/public/sample.jpg"
+    },
+    {
+      "name": "jpeg-4032",
+      "url": "https://raw.githubusercontent.com/standardagents/sip/c3886f2ef90ffb7ffa811fb16d608ee1dda1d1f8/tests/fixtures/color-baseline.jpg"
+    },
+    {
+      "name": "png-1000",
+      "url": "https://raw.githubusercontent.com/standardagents/sip/c3886f2ef90ffb7ffa811fb16d608ee1dda1d1f8/tests/fixtures/sample.png"
+    },
+    {
+      "name": "webp-1000",
+      "url": "https://raw.githubusercontent.com/standardagents/sip/c3886f2ef90ffb7ffa811fb16d608ee1dda1d1f8/tests/fixtures/sample.webp"
+    }
+  ],
+  "sizes": [{ "width": 100, "height": 100 }],
+  "qualities": [30, 50, 70],
+  "repeats": 1
+}
