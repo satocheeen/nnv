@@ -5,6 +5,16 @@
   overflow: hidden;
 }
 
+.Migration {
+  position: fixed;
+  z-index: 9;
+  bottom: 1rem;
+  right: 1rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  max-height: 40vh;
+  overflow: auto;
+}
+
 $spinnerSize: 36px;
 .GraphSpinner {
     position: absolute;

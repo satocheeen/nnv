@@ -7,9 +7,8 @@ import Chart from './Chart';
 import { t } from 'i18next';
 import useGuide, { GuideKind, tempGuideAtom } from '@/app/_components/guide/useGuide';
 import { DbDefine } from '@/app/_types/types';
-import { filterAtom } from '@/app/_jotai/useFilter';
+import useFilter, { filterAtom } from '@/app/_jotai/useFilter';
 import useData from '@/app/_jotai/useData';
-import { useWatch } from '@/app/_util/useWatch';
 import CreatePageDialog from '../CreatePageDialog';
 import { Confirm } from '../Confirm';
 
@@ -22,6 +21,7 @@ export default function Graph() {
     const myRef = useRef(null as HTMLDivElement | null);
     const chartRef = useRef(null as Chart | null);
     const [ filter ] = useAtom(filterAtom);
+    const { clearFilter } = useFilter();
     const [ , setTempGuide ] = useAtom(tempGuideAtom);
     const [ , setLoadingInfo ] = useAtom(loadingInfoAtom);
     const { operatedGuide } = useGuide();
@@ -109,10 +109,16 @@ export default function Graph() {
         chart.redraw();
     }, [currentDataset]);
 
-    useWatch(filter, val => {
-        // 表示非表示を切り替え
-        chartRef.current?.setFilter(val);
-    })
+    const datasetId = currentDataset?.id;
+    const dataMap = currentDataset?.dataMap;
+    const edges = currentDataset?.edges;
+    useEffect(() => {
+        clearFilter();
+    }, [datasetId, clearFilter]);
+
+    useEffect(() => {
+        chartRef.current?.setFilter(filter);
+    }, [filter, dataMap, edges]);
 
     return (
         <>

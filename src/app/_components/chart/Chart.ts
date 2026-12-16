@@ -251,8 +251,16 @@ export default class Chart {
         }
 
         this.dataset = dataset;
+        this.coreMenu?.destroy();
+        this.coreMenu = null;
+        this.nodeMenues.forEach((menu) => menu.destroy());
+        this.nodeMenues = [];
 
-        if (dataset===null) return;
+        if (dataset === null) {
+            this.items = [];
+            this.edges = [];
+            return;
+        }
 
         this.items = Object.values(dataset.dataMap).reduce((acc, cur) => {
             return acc.concat(cur.items);
@@ -262,9 +270,6 @@ export default class Chart {
         this.edges = dataset.edges.filter(({ from, to }) => visibleIds.has(from) && visibleIds.has(to));
 
         // メニュー再設定
-        if (this.coreMenu) {
-            this.coreMenu.destroy();
-        }
         this.coreMenu = this.cy.cxtmenu({
             selector: 'core',
             fillColor: 'rgba(10,150,10,0.5)',
@@ -282,7 +287,6 @@ export default class Chart {
         });
 
         // ノードメニュー
-        this.nodeMenues.forEach(menu => menu.destroy());
         const commonNodeCommands = [
             {
                 content: '<span>' + this._param.t('Open_Notion', '') + '</span><img src="/notion-logo.png" width="40" alt="Notion Logo" />',

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Context, Handler } from 'hono';
 import type { JSONValue } from 'hono/utils/types';
+import { HTTPException } from 'hono/http-exception';
 import { isPublicIntegration } from '../env';
 import type { WorkerEnv } from '../env';
 import { errorType, logBackendWarning } from '../logging';
@@ -16,6 +17,8 @@ import type { OptionsDiagnostics } from './get_options/get_options';
 import type { GetOptionsParam } from '@/shared/api/get_options/types';
 import { getSingleData } from './get_singledata/get_singledata';
 import { removeRelation } from './remove_relation/remove_relation';
+import { resolveLegacyDatabase } from './resolveLegacyDatabase';
+import type { ResolveLegacyDatabaseParam } from '@/shared/api/resolve_legacy_database/types';
 
 function notionHandler<Params>(
     action: (token: string, params: Params, context: Context<WorkerEnv>) => Promise<JSONValue | undefined>,
@@ -49,6 +52,13 @@ function notionHandler<Params>(
 }
 
 export const notionRoutes = new Hono<WorkerEnv>();
+notionRoutes.post('/resolve_legacy_database', notionHandler<ResolveLegacyDatabaseParam>(async (token, params) => {
+    const databaseId = params?.databaseId;
+    if (typeof databaseId !== 'string' || !/^(?:[\da-f]{32}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(databaseId)) {
+        throw new HTTPException(400, { message: 'Invalid database ID' });
+    }
+    return resolveLegacyDatabase(token, databaseId);
+}));
 notionRoutes.post('/get_dblist', notionHandler(async (token, _params, c) => {
     const diagnostics: DbListDiagnostics = {
         stage: 'client_init', searchPage: 0, sourceIndex: 0, propertyIndex: 0, parentLookup: 0,

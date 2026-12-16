@@ -3,18 +3,18 @@ import { useTranslation } from "react-i18next";
 import useApi from "../_util/useApi";
 import { DataSet, DbDefine, DbDefineWithRelation, Edge, NetworkDefine, NodeItem } from "@/app/_types/types";
 import { useAtomCallback } from "jotai/utils";
-import { currentDatasetAtom, loadingInfoAtom } from "./operation";
+import { currentDatasetAtom, currentDatasetIdAtom, loadingInfoAtom } from "./operation";
 import { isSamePair, isSameProperty } from "../_util/utility";
-import { atomWithStorage } from 'jotai/utils';
 import { Confirm } from "../_components/Confirm";
 import { DATA_SOURCE_PAGE_LIMIT } from '@/shared/notion/limits';
 import type { GetDataItem } from '@/shared/api/get_data/types';
+import { allocateDatasetId, dataSetsAtom } from './datasets';
+
+export { dataSetsAtom } from './datasets';
 
 type NodeItemWithPosition = NodeItem & {
     position?: {x: number; y: number};
 }
-
-export const dataSetsAtom = atomWithStorage<DataSet[]>('dataSourceDataSets', []);
 
 export default function useData() {
     const { t } = useTranslation();
@@ -80,8 +80,10 @@ export default function useData() {
                 return;
             }
 
-            const items = currentDataset.dataMap[payload.dbId]?.items ? currentDataset.dataMap[payload.dbId].items.concat() : [];
+            const cache = currentDataset.dataMap[payload.dbId];
+            const items = cache?.items.slice() ?? [];
             const newPositionMap = Object.assign({}, currentDataset.positionMap);
+            const positions = { ...newPositionMap[payload.dbId] };
             payload.items.forEach(newItem => {
                 const index = items.findIndex(item => item.id === newItem.id);
                 if (index === -1) {
@@ -91,16 +93,18 @@ export default function useData() {
                 }
         
                 if (newItem.position) {
-                    if (newPositionMap[payload.dbId] === undefined) {
-                        newPositionMap[payload.dbId] = {};
-                    }
-                    newPositionMap[payload.dbId][newItem.id] = newItem.position;
+                    positions[newItem.id] = newItem.position;
+                    newPositionMap[payload.dbId] = positions;
                 }
             })
             const newDataMap = Object.assign({}, currentDataset.dataMap);
+            const pageIds = new Set(payload.items.map(({ id }) => id));
+            const overflowItems = [...items.slice(DATA_SOURCE_PAGE_LIMIT),
+                ...(cache?.overflowItems?.filter(({ id }) => !pageIds.has(id)) ?? [])];
             newDataMap[payload.dbId] = {
                 id: payload.dbId,
                 items: items.slice(0, DATA_SOURCE_PAGE_LIMIT),
+                overflowItems: overflowItems.length ? overflowItems : undefined,
             };
         
             replaceDataSet({
@@ -126,6 +130,7 @@ export default function useData() {
             payload.edges.forEach(edge => {
                 const isSame = isSameProperty(edge.def.from, edge.def.to);
                 const exist = newEdges.some(cur => {
+                    if (!isSamePair(cur.def, edge.def)) return false;
                     if (cur.from === edge.from && cur.to === edge.to) {
                         return true;
                     }
@@ -226,19 +231,25 @@ export default function useData() {
                 if (!source || source.properties !== original?.properties
                     || current.networkDefine.relationList !== dataset.networkDefine.relationList) return current;
 
-                const previous = new Map(current.dataMap[dbDefine.id]?.items.map((item) => [item.id, item]));
+                const cache = current.dataMap[dbDefine.id];
+                const cached = [...(cache?.overflowItems ?? []), ...(cache?.items ?? [])];
+                const previous = new Map(cached.map((item) => [item.id, item]));
                 const definitions = new Map(current.networkDefine.relationList
                     .filter(({ from }) => from.dbId === dbDefine.id)
                     .map((definition) => [definition.from.propertyId, definition]));
-                const edges = current.edges.filter(({ def, to }) =>
-                    def.from.dbId !== dbDefine.id && (limitExceeded || def.to.dbId !== dbDefine.id || pages.has(to)));
+                const edges = current.edges.filter(({ def, from, to }) => {
+                    if (def.from.dbId === dbDefine.id && (!limitExceeded || pages.has(from))) return false;
+                    return limitExceeded || def.to.dbId !== dbDefine.id || pages.has(to);
+                });
                 const items: NodeItem[] = [];
                 for (const page of pages.values()) {
                     const oldItem = previous.get(page.id);
                     const { relations, hasMoreRelations, ...fields } = page;
-                    items.push(oldItem?.lastEditedTime === page.lastEditedTime
-                        ? { ...oldItem, ...fields }
-                        : { ...fields, imageGotFlag: false });
+                    items.push({
+                        ...fields,
+                        imageBase64: oldItem?.imageBase64,
+                        imageGotFlag: oldItem?.imageGotFlag ?? false,
+                    });
                     for (const relation of relations) {
                         const def = definitions.get(relation.relColId);
                         if (!def) continue;
@@ -267,7 +278,11 @@ export default function useData() {
                     },
                     // This is the visible snapshot. Unseen rows at the cap are not confirmed deletions.
                     // Keep their saved positions for future snapshots.
-                    dataMap: { ...current.dataMap, [dbDefine.id]: { id: dbDefine.id, items } },
+                    dataMap: { ...current.dataMap, [dbDefine.id]: {
+                        id: dbDefine.id,
+                        items,
+                        overflowItems: limitExceeded ? cached.filter(({ id }) => !pages.has(id)) : undefined,
+                    } },
                     edges,
                 };
             }));
@@ -295,62 +310,6 @@ export default function useData() {
             }
         }, [createDbDefineWithRelation, loadDbData, t])
     );
-
-    const updateItemImageBase64 = useAtomCallback(
-        useCallback((get, set, payload: {
-            datasetId: string;
-            dbId: string;
-            id: string;
-            imageBase64: string;
-        }) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                return;
-            }
-            const items = currentDataset.dataMap[payload.dbId]?.items ? currentDataset.dataMap[payload.dbId].items.concat() : [];
-            const item = items.find(item => item.id === payload.id);
-            if (!item) {
-                return;
-            }
-            item.imageBase64 = payload.imageBase64;
-            item.imageGotFlag = true;
-            delete item.image;
-        
-            const newDataMap = Object.assign({}, currentDataset.dataMap);
-            newDataMap[payload.dbId].items = items;
-            replaceDataSet({
-                datasetId: payload.datasetId,
-                dataMap: newDataMap
-            })
-        
-        }, [replaceDataSet])
-    )
-
-    /**
-     * サムネイル画像Base64を取得
-     * @param item 
-     * @returns 
-     */
-    const getThumb = useAtomCallback(
-        useCallback(async(get, set, nodeItem: NodeItem, dbDefine: DbDefine) => {
-            const currentDataset= get(currentDatasetAtom);
-            if (!currentDataset) {
-                console.warn('current dataset nothing');
-                return;
-            }
-            if(nodeItem.imageGotFlag) {
-                return;
-            }
-            const res = await api.getImage(nodeItem.id);
-            updateItemImageBase64({
-                datasetId: currentDataset.id,
-                dbId: dbDefine.id,
-                id: nodeItem.id,
-                imageBase64: 'data:image;base64,' + res,
-            })
-
-        }, [api, updateItemImageBase64])
-    )
 
     /**
      * リレーション作成
@@ -455,6 +414,7 @@ export default function useData() {
                     id: page.item.id,
                     name: page.item.name,
                     filterPropertyValue: page.item.filterPropertyValue,
+                    urlPropertyValue: page.item.urlPropertyValue,
                     url: page.item.url,
                     lastEditedTime: page.item.lastEditedTime,
                     imageGotFlag: false,
@@ -483,11 +443,7 @@ export default function useData() {
      */
     const createDataset = useAtomCallback(
         useCallback((get, set, networkDefine: NetworkDefine) => {
-            const dataSets = get(dataSetsAtom);
-            const maxId = dataSets.reduce((acc, cur) => {
-                return Math.max(acc, parseInt(cur.id));
-            }, 0);
-            const id = maxId + 1 + '';
+            const id = allocateDatasetId();
             const name = networkDefine.dbList[0].name;
             console.log('create dataset', id);
             set(dataSetsAtom, currentDataSets => {
@@ -520,8 +476,12 @@ export default function useData() {
             const newDataset = Object.assign({}, dataset);
             newDataset.networkDefine = payload.networkDefine;
             if (payload.dataClear) {
-                // 位置情報以外はクリア
-                newDataset.dataMap = {};
+                // Keep saved thumbnails for sources that are still part of this dataset.
+                newDataset.dataMap = Object.fromEntries(payload.networkDefine.dbList.flatMap(({ id }) => {
+                    const cache = dataset.dataMap[id];
+                    if (!cache) return [];
+                    return [[id, { id, items: [], overflowItems: [...cache.items, ...(cache.overflowItems ?? [])] }]];
+                }));
                 newDataset.edges = [];
             }
         
@@ -542,7 +502,8 @@ export default function useData() {
         useCallback((get, set, datasetId: string) => {
             set(dataSetsAtom, dataSets => {
                 return dataSets.filter(ds => ds.id !== datasetId);
-            })
+            });
+            if (get(currentDatasetIdAtom) === datasetId) set(currentDatasetIdAtom, undefined);
         
         }, [])
     )
@@ -567,7 +528,6 @@ export default function useData() {
 
     return {
         loadLatestData,
-        getThumb,
         createRelation,
         removeRelation,
         createPage,

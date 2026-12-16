@@ -107,11 +107,6 @@ export default function useApi() {
      */
     const removeRelation = (param: RemoveRelationParam) => apiAction<void>('remove_relation', param);
 
-    const getImage = useCallback(async (id: string) => {
-        const result = await axios.post('/api/get_image', { workspaceId: getWorkspaceId(), id });
-        return result.data;
-    }, [getWorkspaceId]);
-
     return {
         executeOAuth,
         getWorkspaceList,
@@ -121,7 +116,6 @@ export default function useApi() {
         createPage,
         createRelation,
         removeRelation,
-        getImage,
     } 
 }
 

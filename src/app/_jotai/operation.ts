@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 import { DbDefine, DialogParam } from "../_types/types";
-import { dataSetsAtom } from "./useData";
+import { dataSetsAtom } from "./datasets";
 import { atomWithStorage } from "jotai/utils";
 
 export const visitedAtom = atomWithStorage('visited', false, undefined, { getOnInit: true });

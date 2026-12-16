@@ -4,6 +4,8 @@ import type { NotionProperty } from "@/shared/api/get_dblist/types";
 export type DbData = {
     id: string;
     items: NodeItem[];
+    // Saved pages outside the current snapshot can still carry thumbnails and positions.
+    overflowItems?: NodeItem[];
 }
 export type NodeItem = {
     id: string;

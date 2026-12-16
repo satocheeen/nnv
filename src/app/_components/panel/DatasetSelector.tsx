@@ -18,14 +18,14 @@ export default function DatasetSelector() {
 
     const onChange = useAtomCallback(
         useCallback((get, set, evt: React.ChangeEvent<HTMLSelectElement>) => {
-            set(currentDatasetIdAtom, evt.target.value);
+            set(currentDatasetIdAtom, evt.target.value || undefined);
         }, [])
     );
 
     return (
         <>
-            <Form.Select onChange={onChange} value={currentDatasetId} className={styles.Selector}>
-                <option value={undefined}>(未選択)</option>
+            <Form.Select onChange={onChange} value={datasets.some(({ id }) => id === currentDatasetId) ? currentDatasetId : ''} className={styles.Selector}>
+                <option value="">(未選択)</option>
                 {datasets.map(dataset => {
                     return (
                         <option key={dataset.id} value={dataset.id}>{dataset.name}</option>
