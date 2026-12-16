@@ -1,21 +1,22 @@
 import { Hono } from 'hono';
-import type { Handler } from 'hono';
+import type { Context, Handler } from 'hono';
 import type { JSONValue } from 'hono/utils/types';
 import { isPublicIntegration } from '../env';
 import type { WorkerEnv } from '../env';
-import { logBackendWarning } from '../logging';
+import { errorType, logBackendWarning } from '../logging';
 import { isSameOrigin, readNotionSession } from './session';
 import { createPage } from './create_page/create_page';
 import { createRelation } from './create_relation/create_relation';
 import { getData } from './get_data/get_data';
 import { getDbList } from './get_dblist/get_dblist';
+import type { DbListDiagnostics } from './get_dblist/get_dblist';
 import { getDeleted } from './get_deleted/get_deleted';
 import { getOptions } from './get_options/get_options';
 import { getSingleData } from './get_singledata/get_singledata';
 import { removeRelation } from './remove_relation/remove_relation';
 
 function notionHandler<Params>(
-    action: (token: string, params: Params) => Promise<JSONValue | undefined>,
+    action: (token: string, params: Params, context: Context<WorkerEnv>) => Promise<JSONValue | undefined>,
 ): Handler<WorkerEnv> {
     return async (c) => {
         c.header('Cache-Control', 'no-store');
@@ -36,7 +37,7 @@ function notionHandler<Params>(
             token = session.accessToken;
         }
         if (!token) return c.json({ err: 'no token' }, 400);
-        const result = await action(token, body.params);
+        const result = await action(token, body.params, c);
         if (result === undefined) {
             logBackendWarning(c, 'notion.empty_handler_result', {});
             return c.text('Internal Server Error', 500);
@@ -46,7 +47,17 @@ function notionHandler<Params>(
 }
 
 export const notionRoutes = new Hono<WorkerEnv>();
-notionRoutes.post('/get_dblist', notionHandler(getDbList));
+notionRoutes.post('/get_dblist', notionHandler(async (token, _params, c) => {
+    const diagnostics: DbListDiagnostics = {
+        stage: 'client_init', searchPage: 0, sourceIndex: 0, propertyIndex: 0, parentLookup: 0,
+    };
+    try {
+        return await getDbList(token, diagnostics);
+    } catch (error) {
+        logBackendWarning(c, 'notion.get_dblist_failed', { ...diagnostics, errorType: errorType(error) });
+        throw error;
+    }
+}));
 notionRoutes.post('/get_data', notionHandler(getData));
 notionRoutes.post('/get_options', notionHandler(getOptions));
 notionRoutes.post('/get_singledata', notionHandler(getSingleData));
