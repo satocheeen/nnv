@@ -92,15 +92,16 @@ function restorePreferences(state: MigrationState) {
     source.preferencesApplied = true;
 }
 
-export async function stageLegacyStorage() {
+export async function stageLegacyStorage(onDetected: () => void) {
     if (!hasLegacyStorage()) return updateState((state) => {
         restorePreferences(state);
-        return { pending: state.pending, changed: false };
+        return { pending: state.pending, changed: false, stagedLegacy: false };
     });
 
     const reduxRaw = localStorage.getItem(reduxKey);
     const jotaiRaw = localStorage.getItem(jotaiKey);
     const operationsRaw = localStorage.getItem('persist:operation');
+    if (reduxRaw !== null || jotaiRaw !== null) onDetected();
     const reduxOperation = decodeSlice(operationsRaw);
     const reduxGuides = decode<{ kind: GuideKind; operationed: boolean }[]>(reduxOperation.guides);
     const reduxPreferences: Preferences = {
@@ -122,6 +123,7 @@ export async function stageLegacyStorage() {
     const staged = await updateState((state) => {
         const removable: typeof sources = [];
         let changed = false;
+        let stagedLegacy = false;
         for (const source of sources) {
             const previous = state.sources[source.format];
             if (source.raw === null) {
@@ -135,6 +137,7 @@ export async function stageLegacyStorage() {
                 continue;
             }
             if (previous?.fingerprint === undefined) {
+                stagedLegacy = true;
                 state.sources[source.format] = { fingerprint: source.fingerprint, preferences: source.preferences };
                 for (const value of source.values) {
                     state.pending.push({ key: crypto.randomUUID(), format: source.format, value });
@@ -142,7 +145,7 @@ export async function stageLegacyStorage() {
             }
             if (source.raw !== null) removable.push(source);
         }
-        return { removable, changed };
+        return { removable, changed, stagedLegacy };
     });
 
     // Only release quota after IndexedDB has durably saved the token-free snapshot.
@@ -154,8 +157,9 @@ export async function stageLegacyStorage() {
         try { localStorage.setItem(markerKey, '1'); } catch { /* The queue is already durable. */ }
     }
     return updateState((state) => {
+        const restorePendingPreferences = state.sources.redux && !state.sources.redux.preferencesApplied;
         restorePreferences(state);
-        return { pending: state.pending, changed: staged.changed };
+        return { pending: state.pending, changed: staged.changed, stagedLegacy: staged.stagedLegacy || Boolean(restorePendingPreferences) };
     });
 }
 

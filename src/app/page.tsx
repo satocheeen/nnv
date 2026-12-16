@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { SettingDialog } from "./_components/setting/SettingDialog";
 import { dataSetsAtom } from "./_jotai/useData";
 import { useAtomCallback } from "jotai/utils";
-import { Alert, Button, Spinner } from "react-bootstrap";
+import { Spinner } from "react-bootstrap";
 import { useAtom } from "jotai";
 import { loadingInfoAtom, visitedAtom } from "./_jotai/operation";
 import { useNavigate } from "react-router";
@@ -12,17 +12,15 @@ import Guide from "./_components/guide/Guide";
 import Graph from "./_components/chart/Graph";
 import { oAuthRedirectStateAtom } from "./_util/useApi";
 import { useLegacyMigration } from './_migration/useLegacyMigration';
-import { useTranslation } from 'react-i18next';
-import { Confirm } from './_components/Confirm';
+import MigrationMessages from './_migration/MigrationMessages';
 
 
 // ダイアログの二重起動を防ぐためのもの
 let settingDlgPromise: Promise<void> | null = null;
 export default function Home() {
     const navigate = useNavigate();
-    const { t } = useTranslation();
     const migration = useLegacyMigration();
-    const { pending, canAuthorize, issues, limitExceeded } = migration.report;
+    const { pending, issues, completed } = migration.report;
     const showMigration = pending > 0 || issues.length > 0;
 
     const checkShowSettingDialog = useAtomCallback(
@@ -48,21 +46,18 @@ export default function Home() {
     )
     
     const [ visited ] = useAtom(visitedAtom);
-    useEffect(() => {
-        if (limitExceeded) void Confirm.call({ message: t('Data_Source_Page_Limit') });
-    }, [limitExceeded, t]);
     // 起動時
     useEffect(() => {
-        if (migration.running) return;
+        if (migration.running || (showMigration && !migration.dismissed)) return;
         // 最初の訪問時はWelcome画面に遷移
-        if (!visited && !showMigration) {
+        if (!visited && !showMigration && !completed) {
             navigate('/welcome');
             return;
         }
         const timer = setTimeout(async() => {
             // ダイアログの二重起動を防ぐ
             if (settingDlgPromise) return;
-            settingDlgPromise = checkShowSettingDialog(!showMigration);
+            settingDlgPromise = checkShowSettingDialog(!showMigration && !completed);
             try {
                 await settingDlgPromise;
             } finally {
@@ -70,7 +65,7 @@ export default function Home() {
             }
         }, 500)
         return () => clearTimeout(timer);
-    }, [checkShowSettingDialog, migration.running, navigate, showMigration, visited]);
+    }, [checkShowSettingDialog, completed, migration.dismissed, migration.running, navigate, showMigration, visited]);
 
     const [ loadingInfo ] = useAtom(loadingInfoAtom);
 
@@ -81,24 +76,13 @@ export default function Home() {
                 <Graph />
             </div>
             <ControlPanel />
-            {showMigration && !migration.running &&
-                <Alert variant="warning" className={styles.Migration}>
-                    {pending > 0 && <p>{t('Migration_Pending', { count: pending })}</p>}
-                    {issues.length > 0 && <ul>
-                        {issues.map(({ kind, name }, index) => <li key={index}>
-                            {name ? `${name} — ` : ''}{t(`Migration_${kind}`)}
-                        </li>)}
-                    </ul>}
-                    {canAuthorize && <Button size="sm" onClick={() => void migration.authorize()}>{t('Msg_Auth_Database')}</Button>}{' '}
-                    <Button size="sm" variant="outline-secondary" onClick={() => void migration.retry()}>{t('Migration_Retry')}</Button>
-                </Alert>
-            }
-            {(loadingInfo.loading || migration.running) &&
+            <MigrationMessages migration={migration} />
+            {loadingInfo.loading &&
                 <div className={styles.SpinnerOverlay}>
                     <div className={styles.GraphSpinner}>
                         <Spinner animation='border' variant='info'/>
                     </div>
-                    <p>{migration.running ? t('Migration_Checking') : loadingInfo.status}</p>
+                    <p>{loadingInfo.status}</p>
                 </div>
             }
         </div>

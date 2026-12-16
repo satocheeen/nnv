@@ -7,13 +7,18 @@ import { getNotionSession } from '../_util/useApi';
 import { convertDataset, getLegacyDatabaseIds, normalizeNotionId, readLegacyDataset } from './convertDataset';
 import { commitLegacyEntries, restoreSelectedDataset, stageLegacyStorage } from './legacyStorage';
 
-type Issue = { name?: string; kind: 'ambiguous' | 'unavailable' | 'invalid' | 'storage' | 'request' | 'changed' };
-export type MigrationReport = { pending: number; canAuthorize: boolean; issues: Issue[]; limitExceeded?: boolean };
+type Issue = { name?: string; kind: 'ambiguous' | 'unavailable' | 'invalid' | 'storage' | 'request' | 'changed' | 'authorize' };
+export type MigrationReport = { pending: number; canAuthorize: boolean; issues: Issue[]; limitExceeded?: boolean; completed?: boolean };
+export type MigrationProgress = { checked: number; steps: number };
 
-export async function migrateLegacyData(): Promise<MigrationReport> {
-    const staged = await stageLegacyStorage();
+export async function migrateLegacyData(onProgress: (progress?: MigrationProgress) => void): Promise<MigrationReport> {
+    const staged = await stageLegacyStorage(() => onProgress());
     const issues: Issue[] = staged.changed ? [{ kind: 'changed' }] : [];
-    if (!staged.pending.length) return { pending: 0, canAuthorize: false, issues };
+    if (!staged.pending.length) return { pending: 0, canAuthorize: false, issues, completed: staged.stagedLegacy && !issues.length };
+
+    // Count each dataset check and the final save as separate steps.
+    const steps = staged.pending.length + 1;
+    onProgress({ checked: 0, steps });
 
     let session: NotionSessionStatus | undefined;
     try {
@@ -27,7 +32,8 @@ export async function migrateLegacyData(): Promise<MigrationReport> {
     const converted = new Map<string, DataSet>();
     const resolved = new Map<string, ResolveLegacyDatabaseResult>();
     let nextLookupTime = 0;
-    for (const entry of staged.pending) {
+    for (const [checked, entry] of staged.pending.entries()) {
+        onProgress({ checked, steps });
         if (findMigratedDataset(entry.key)) continue;
         let dataset;
         let databaseIds;
@@ -80,6 +86,7 @@ export async function migrateLegacyData(): Promise<MigrationReport> {
     }
 
     let limitExceeded = false;
+    onProgress({ checked: staged.pending.length, steps });
     const remaining = await commitLegacyEntries((entry, selectedId) => {
         const dataset = converted.get(entry.key);
         const previous = findMigratedDataset(entry.key);
@@ -99,5 +106,5 @@ export async function migrateLegacyData(): Promise<MigrationReport> {
             return false;
         }
     });
-    return { pending: remaining.length, canAuthorize, issues, limitExceeded };
+    return { pending: remaining.length, canAuthorize, issues, limitExceeded, completed: !remaining.length && !issues.length };
 }
