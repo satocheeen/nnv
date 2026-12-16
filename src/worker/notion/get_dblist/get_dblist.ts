@@ -1,4 +1,4 @@
-import { isFullDatabase, isFullDataSource } from '@notionhq/client';
+import { isFullDatabase } from '@notionhq/client';
 import type { PageIconResponse } from '@notionhq/client';
 import type { Icon } from '@/app/_types/types';
 import type { DbInfo, NotionProperty } from '@/shared/api/get_dblist/types';
@@ -14,6 +14,7 @@ export type DbListDiagnostics = {
     sourceIndex: number;
     propertyIndex: number;
     parentLookup: number;
+    skippedInvalidSources: number;
 };
 
 function toIcon(icon: PageIconResponse | null): Icon | null {
@@ -43,7 +44,12 @@ export async function getDbList(token: string, diagnostics: DbListDiagnostics): 
             diagnostics.stage = 'source_check';
             diagnostics.sourceIndex++;
             diagnostics.propertyIndex = 0;
-            if (!isFullDataSource(source) || source.in_trash) continue;
+            // Check the runtime value before narrowing the SDK's response type.
+            if (source === null || typeof source !== 'object' || Array.isArray(source)) {
+                diagnostics.skippedInvalidSources++;
+                continue;
+            }
+            if (source.object !== 'data_source' || !('title' in source) || source.in_trash) continue;
             const properties: DbInfo['properties'] = {};
             diagnostics.stage = 'source_properties';
             for (const [name, property] of Object.entries(source.properties)) {

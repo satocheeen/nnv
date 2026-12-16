@@ -50,9 +50,16 @@ export const notionRoutes = new Hono<WorkerEnv>();
 notionRoutes.post('/get_dblist', notionHandler(async (token, _params, c) => {
     const diagnostics: DbListDiagnostics = {
         stage: 'client_init', searchPage: 0, sourceIndex: 0, propertyIndex: 0, parentLookup: 0,
+        skippedInvalidSources: 0,
     };
     try {
-        return await getDbList(token, diagnostics);
+        const sources = await getDbList(token, diagnostics);
+        if (diagnostics.skippedInvalidSources > 0) {
+            logBackendWarning(c, 'notion.get_dblist_invalid_sources', {
+                skippedInvalidSources: diagnostics.skippedInvalidSources,
+            });
+        }
+        return sources;
     } catch (error) {
         logBackendWarning(c, 'notion.get_dblist_failed', { ...diagnostics, errorType: errorType(error) });
         throw error;
