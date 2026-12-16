@@ -12,6 +12,8 @@ import { getDbList } from './get_dblist/get_dblist';
 import type { DbListDiagnostics } from './get_dblist/get_dblist';
 import { getDeleted } from './get_deleted/get_deleted';
 import { getOptions } from './get_options/get_options';
+import type { OptionsDiagnostics } from './get_options/get_options';
+import type { GetOptionsParam } from '@/shared/api/get_options/types';
 import { getSingleData } from './get_singledata/get_singledata';
 import { removeRelation } from './remove_relation/remove_relation';
 
@@ -66,7 +68,24 @@ notionRoutes.post('/get_dblist', notionHandler(async (token, _params, c) => {
     }
 }));
 notionRoutes.post('/get_data', notionHandler(getData));
-notionRoutes.post('/get_options', notionHandler(getOptions));
+notionRoutes.post('/get_options', notionHandler<GetOptionsParam>(async (token, params, c) => {
+    const diagnostics: OptionsDiagnostics = {
+        stage: 'client_init', skippedSchemaProperties: 0, skippedOptionLists: 0,
+    };
+    try {
+        const result = await getOptions(token, params, diagnostics);
+        if (diagnostics.skippedSchemaProperties || diagnostics.skippedOptionLists) {
+            logBackendWarning(c, 'notion.get_options_invalid_properties', {
+                skippedSchemaProperties: diagnostics.skippedSchemaProperties,
+                skippedOptionLists: diagnostics.skippedOptionLists,
+            });
+        }
+        return result;
+    } catch (error) {
+        logBackendWarning(c, 'notion.get_options_failed', { ...diagnostics, errorType: errorType(error) });
+        throw error;
+    }
+}));
 notionRoutes.post('/get_singledata', notionHandler(getSingleData));
 notionRoutes.post('/get_deleted', notionHandler(getDeleted));
 notionRoutes.post('/create_page', notionHandler(createPage));
