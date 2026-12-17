@@ -22,14 +22,23 @@
     },
     {
       "name": "jpeg-large1",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Random_photo.jpg"
+      "url": "https://raw.githubusercontent.com/satocheeen/image-test/main/Random_photo.jpg"
     },
     {
       "name": "jpeg-large2",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Phone_photography.jpg"
+      "url": "https://raw.githubusercontent.com/satocheeen/image-test/main/22732.jpg"
     }
   ],
-  "sizes": [{ "width": 100, "height": 100 }],
-  "qualities": [30, 50, 70],
+  "sizes": [
+    {
+      "width": 100,
+      "height": 100
+    }
+  ],
+  "qualities": [
+    30,
+    50,
+    70
+  ],
   "repeats": 1
 }
