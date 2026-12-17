@@ -19,6 +19,14 @@
     {
       "name": "webp-1000",
       "url": "https://raw.githubusercontent.com/standardagents/sip/c3886f2ef90ffb7ffa811fb16d608ee1dda1d1f8/tests/fixtures/sample.webp"
+    },
+    {
+      "name": "jpeg-large1",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Random_photo.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+    },
+    {
+      "name": "jpeg-large2",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Phone_photography.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
     }
   ],
   "sizes": [{ "width": 100, "height": 100 }],
