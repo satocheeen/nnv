@@ -12,6 +12,7 @@ import { getData } from './get_data/get_data';
 import { getDbList } from './get_dblist/get_dblist';
 import type { DbListDiagnostics } from './get_dblist/get_dblist';
 import { getDeleted } from './get_deleted/get_deleted';
+import { getImage } from './getImage';
 import { getOptions } from './get_options/get_options';
 import type { OptionsDiagnostics } from './get_options/get_options';
 import type { GetOptionsParam } from '@/shared/api/get_options/types';
@@ -78,6 +79,7 @@ notionRoutes.post('/get_dblist', notionHandler(async (token, _params, c) => {
     }
 }));
 notionRoutes.post('/get_data', notionHandler(getData));
+notionRoutes.post('/get_image', notionHandler(getImage));
 notionRoutes.post('/get_options', notionHandler<GetOptionsParam>(async (token, params, c) => {
     const diagnostics: OptionsDiagnostics = {
         stage: 'client_init', skippedSchemaProperties: 0, skippedOptionLists: 0,

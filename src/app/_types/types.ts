@@ -13,6 +13,7 @@ export type NodeItem = {
     filterPropertyValue: {[propertyId: string]: string[]};
     urlPropertyValue: {[propertyId: string]: string};
     imageGotFlag: boolean; // falseの場合、イメージ未取得
+    imageRetryDay?: string;
     image?: string;
     imageBase64?: string;
     url: string;

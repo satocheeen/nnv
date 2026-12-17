@@ -3,6 +3,7 @@
     "name": "nnv",
     "main": "./src/worker/index.ts",
     "compatibility_date": "2026-12-10",
+    "compatibility_flags": ["nodejs_compat"],
     "assets": {
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",

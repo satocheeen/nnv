@@ -244,11 +244,13 @@ export default function useData() {
                 const items: NodeItem[] = [];
                 for (const page of pages.values()) {
                     const oldItem = previous.get(page.id);
+                    const sameRevision = oldItem?.lastEditedTime === page.lastEditedTime;
                     const { relations, hasMoreRelations, ...fields } = page;
                     items.push({
                         ...fields,
                         imageBase64: oldItem?.imageBase64,
-                        imageGotFlag: oldItem?.imageGotFlag ?? false,
+                        imageGotFlag: sameRevision && (oldItem?.imageGotFlag ?? false),
+                        imageRetryDay: sameRevision ? oldItem?.imageRetryDay : undefined,
                     });
                     for (const relation of relations) {
                         const def = definitions.get(relation.relColId);

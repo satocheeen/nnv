@@ -2,6 +2,7 @@ import styles from "./page.module.scss";
 import { useCallback, useEffect } from "react";
 import { SettingDialog } from "./_components/setting/SettingDialog";
 import { dataSetsAtom } from "./_jotai/useData";
+import { useThumbnails } from "./_jotai/useThumbnails";
 import { useAtomCallback } from "jotai/utils";
 import { Spinner } from "react-bootstrap";
 import { useAtom } from "jotai";
@@ -18,6 +19,7 @@ import MigrationMessages from './_migration/MigrationMessages';
 // ダイアログの二重起動を防ぐためのもの
 let settingDlgPromise: Promise<void> | null = null;
 export default function Home() {
+    useThumbnails();
     const navigate = useNavigate();
     const migration = useLegacyMigration();
     const { pending, issues, completed } = migration.report;

@@ -6,6 +6,9 @@ export type WorkerEnv = {
         NOTION_SECRET_KEY?: string;
         NOTION_OAUTH_REDIRECT_URL?: string;
         NOTION_SESSION_KEY?: string;
+        IMAGE_RESIZE_LIMIT_BYTES?: string | number;
+        IMAGE_RESIZE_LIMIT_PIXELS?: string | number;
+        IMAGE_RESIZE_DAILY_LIMIT?: string | number;
         ASSETS: { fetch(url: string): Promise<Response> };
     };
 };
