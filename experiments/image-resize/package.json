@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",
-    "@standardagents/sip": "1.0.1"
+    "@standardagents/sip": "1.0.1",
+    "wasm-image-optimization": "2.0.15"
   },
   "devDependencies": {
     "wrangler": "4.171.0"

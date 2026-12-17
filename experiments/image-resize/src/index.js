@@ -1,9 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
-import webpWasm from '@jsquash/webp/codec/dec/webp_dec.wasm';
-import { collect, inspect, ready, transform } from '@standardagents/sip';
+import { inspect } from '@standardagents/sip';
+import { DEFAULT_LIBRARY, RESIZE_LIBRARIES } from './libraries.js';
+import { resizeWithSip } from './resize/sip.js';
+import { isAnimatedWebp, resizeWithWasmImageOptimization } from './resize/wasm-image-optimization.js';
 
-// sip 1.0.1 uses this hook to give jSquash a precompiled module on workerd.
-globalThis.__SIP_CODEC_WASM__ = { webp: webpWasm };
+const resizeWith = {
+  sip: resizeWithSip,
+  'wasm-image-optimization': resizeWithWasmImageOptimization,
+};
 
 const MAX_REQUEST_BYTES = 8 * 1024;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -75,8 +79,14 @@ async function parseRequest(request, origins) {
     throw new RequestError(403, 'origin_denied', 'Image URL must use an allowed HTTPS origin');
   }
 
+  const library = body.library === undefined ? DEFAULT_LIBRARY : body.library;
+  if (!RESIZE_LIBRARIES.includes(library)) {
+    throw new RequestError(400, 'invalid_parameter', `library must be one of: ${RESIZE_LIBRARIES.join(', ')}`);
+  }
+
   return {
     url,
+    library,
     options: {
       width: integer(body.width, 100, 512, 'width'),
       height: integer(body.height, 100, 512, 'height'),
@@ -111,11 +121,12 @@ export default {
       ? suppliedId : crypto.randomUUID();
     const timings = {};
     let input;
+    let library;
     let options;
 
     function respond(status, result) {
       return Response.json(
-        { ...result, requestId, options, input, timings: { ...timings, workerMs: performance.now() - started } },
+        { ...result, requestId, library, options, input, timings: { ...timings, workerMs: performance.now() - started } },
         { status, headers: { 'cache-control': 'no-store', 'x-experiment-id': requestId } },
       );
     }
@@ -138,7 +149,8 @@ export default {
 
       const parameters = await parseRequest(request, origins);
       options = parameters.options;
-      console.log({ event: 'image_resize_started', experimentId: requestId });
+      library = parameters.library;
+      console.log({ event: 'image_resize_started', experimentId: requestId, library });
 
       const fetchStarted = performance.now();
       let original;
@@ -174,13 +186,10 @@ export default {
           throw new RequestError(422, 'output_too_narrow', 'Increase the output box for this aspect ratio');
         }
 
-        await ready();
-        const image = transform(source, options);
-        // collect() consumes the iterator before observing these promises.
-        // Observe their rejections early so corrupt inputs produce a JSON error.
-        image.info.catch(() => {});
-        image.stats.catch(() => {});
-        resized = await collect(image);
+        if (library === 'wasm-image-optimization' && info.format === 'webp' && isAnimatedWebp(original)) {
+          throw new RequestError(415, 'animated_webp_not_supported', 'Animated WebP is disabled for this library');
+        }
+        resized = await resizeWith[library]({ original, info, source, options });
       } finally {
         timings.resizeMs = performance.now() - resizeStarted;
       }
@@ -192,9 +201,9 @@ export default {
         ok: true,
         output: {
           format: 'jpeg',
-          mimeType: resized.info.mimeType,
-          width: resized.info.width,
-          height: resized.info.height,
+          mimeType: 'image/jpeg',
+          width: resized.width,
+          height: resized.height,
           bytes: resized.data.byteLength,
           base64Bytes: base64.length,
         },

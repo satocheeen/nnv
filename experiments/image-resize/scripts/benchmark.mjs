@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { DEFAULT_LIBRARY, RESIZE_LIBRARIES } from '../src/libraries.js';
 
 function integer(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
@@ -24,10 +25,10 @@ async function readCases(file) {
   return { images, sizes, qualities, repeats };
 }
 
-async function execute(endpoint, token, image, options, repeat, directory) {
+async function execute(endpoint, token, library, image, options, repeat, directory) {
   const experimentId = randomUUID();
   const row = {
-    experimentId, image: image.name, repeat, ...options, startedAt: new Date().toISOString(), ok: false,
+    experimentId, library, image: image.name, repeat, ...options, startedAt: new Date().toISOString(), ok: false,
   };
   const started = performance.now();
   try {
@@ -40,7 +41,7 @@ async function execute(endpoint, token, image, options, repeat, directory) {
         'content-type': 'application/json',
         'x-experiment-id': experimentId,
       },
-      body: JSON.stringify({ url: image.url, ...options }),
+      body: JSON.stringify({ url: image.url, library, ...options }),
     });
     row.status = response.status;
     row.cfRay = response.headers.get('cf-ray');
@@ -63,6 +64,9 @@ async function execute(endpoint, token, image, options, repeat, directory) {
       return row;
     }
 
+    if (result.library !== library) {
+      throw new Error(`Expected library ${library}, received ${result.library ?? 'no library'}`);
+    }
     if (result.requestId !== experimentId || typeof result.base64 !== 'string') {
       throw new Error('Response lacks the matching request ID or Base64');
     }
@@ -90,11 +94,11 @@ function median(rows, select) {
 }
 
 function summary(rows) {
-  const { image, width, height, quality } = rows[0];
+  const { library, image, width, height, quality } = rows[0];
   const successful = rows.filter(row => row.ok);
   const { input, output } = successful[0] ?? rows[0];
   return {
-    image, width, height, quality,
+    library, image, width, height, quality,
     inputFormat: input?.format,
     inputWidth: input?.width,
     inputHeight: input?.height,
@@ -123,9 +127,14 @@ async function main() {
     throw new Error('WORKER_URL must use HTTPS or local loopback HTTP.');
   }
 
+  const library = process.env.RESIZE_LIBRARY ?? DEFAULT_LIBRARY;
+  if (!RESIZE_LIBRARIES.includes(library)) {
+    throw new Error(`RESIZE_LIBRARY must be one of: ${RESIZE_LIBRARIES.join(', ')}`);
+  }
+
   const { images, sizes, qualities, repeats } = await readCases(process.argv[2] ?? 'cases.example.json');
   await mkdir('results', { recursive: true });
-  const directory = await mkdtemp(path.join('results', `${new Date().toISOString().replaceAll(':', '-')}-`));
+  const directory = await mkdtemp(path.join('results', `${new Date().toISOString().replaceAll(':', '-')}-${library}-`));
   console.log(`Results: ${directory}`);
   const summaries = [];
   let failures = 0;
@@ -134,7 +143,7 @@ async function main() {
       for (const quality of qualities) {
         const rows = [];
         for (let repeat = 1; repeat <= repeats; repeat++) {
-          const row = await execute(endpoint, token, image, { ...size, quality }, repeat, directory);
+          const row = await execute(endpoint, token, library, image, { ...size, quality }, repeat, directory);
           rows.push(row);
           await appendFile(path.join(directory, 'runs.jsonl'), `${JSON.stringify(row)}\n`);
           console.log(image.name, `${size.width}x${size.height}`, `q${quality}`, `#${repeat}`,
