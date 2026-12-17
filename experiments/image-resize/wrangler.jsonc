@@ -14,6 +14,6 @@
     }
   },
   "vars": {
-    "IMAGE_ORIGINS": "https://raw.githubusercontent.com"
+    "IMAGE_ORIGINS": "https://raw.githubusercontent.com,https://upload.wikimedia.org"
   }
 }
