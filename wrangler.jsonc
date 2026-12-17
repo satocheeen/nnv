@@ -3,10 +3,21 @@
     "name": "nnv",
     "main": "./src/worker/index.ts",
     "compatibility_date": "2026-12-10",
-    "compatibility_flags": ["nodejs_compat"],
+    "compatibility_flags": [
+        "nodejs_compat"
+    ],
     "assets": {
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api", "/api/*", "/callback", "/callback/"]
+        "run_worker_first": [
+            "/api",
+            "/api/*",
+            "/callback",
+            "/callback/"
+        ]
+    },
+    "vars": {
+        "NOTION_API_CLIENT_ID": "188d872b-594c-80eb-b799-0037e950032d",
+        "NOTION_OAUTH_REDIRECT_URL": "https:/nnv.satoko.workers.dev/callback/"
     }
 }
