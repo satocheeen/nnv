@@ -22,11 +22,11 @@
     },
     {
       "name": "jpeg-large1",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Random_photo.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/53/Random_photo.jpg"
     },
     {
       "name": "jpeg-large2",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Phone_photography.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Phone_photography.jpg"
     }
   ],
   "sizes": [{ "width": 100, "height": 100 }],
