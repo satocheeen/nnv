@@ -1,10 +1,10 @@
 import { atom } from "jotai";
 import { DbDefine, DialogParam } from "../_types/types";
-import { dataSetsAtom } from "./useData";
+import { dataSetsAtom } from "./datasets";
 import { atomWithStorage } from "jotai/utils";
 
 export const visitedAtom = atomWithStorage('visited', false, undefined, { getOnInit: true });
-export const currentDatasetIdAtom = atomWithStorage<string|undefined>('currentDatasetId', undefined);
+export const currentDatasetIdAtom = atomWithStorage<string|undefined>('currentDataSourceDatasetId', undefined);
 
 export const currentDatasetAtom = atom((get) => {
     const currentDatasetId = get(currentDatasetIdAtom);

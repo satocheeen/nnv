@@ -1,56 +1,45 @@
-import axios from "axios";
-import { NotionOauth } from "../_types/types";
-import { OAuth } from "../api/common";
-import Redirector from "./Redirector";
-import { OAuthRedirectState } from "../_util/useApi";
-import { headers } from "next/headers";
+import { useEffect, useRef, useState } from 'react';
+import { useSetAtom } from 'jotai';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
+import { consumeOAuthSession } from '../_util/oauthSession';
+import { getNotionSession, oAuthRedirectStateAtom } from '../_util/useApi';
 
-export const runtime = 'edge';
+export default function CallbackPage() {
+    const { hash } = useLocation();
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+    const setOAuthRedirectState = useSetAtom(oAuthRedirectStateAtom);
+    const started = useRef(false);
+    const [failed, setFailed] = useState(false);
 
-/**
- * Notionからのアクセストークンのリダイレクトページ
- */
-export default async function CallbackPage({
-    searchParams,
-} : {
-    searchParams: Promise<{ 
-        code?: string;
-        state?: string;
-     }>;
-}) {
-    const { code, state } = await searchParams;
+    useEffect(() => {
+        if (started.current) return;
+        started.current = true;
 
-    if (code === undefined) {
-        return (
-            <div>Error</div>
-        )
-    }
+        async function finish() {
+            const result = new URLSearchParams(hash.slice(1));
+            const url = new URL(window.location.href);
+            url.hash = '';
+            window.history.replaceState(window.history.state, '', url);
 
-    const h = await headers();
-    const protocol = h.get('x-forwarded-proto');
-    const host = h.get('x-forwarded-host') || h.get('host');
-    const NotionOAuthRedirectUri = process.env.NEXT_PUBLIC_NOTION_OAUTH_REDIRECT_URL || `${protocol}://${host}/callback/`;
-
-    // トークン取得
-    let oAuthInfo: NotionOauth | undefined;
-    try {
-        const encoded = Buffer.from(`${OAuth.clientID}:${OAuth.secret}`).toString("base64");
-        const result = await axios.post('https://api.notion.com/v1/oauth/token', {
-            grant_type: 'authorization_code',
-            code,
-            redirect_uri: NotionOAuthRedirectUri,
-        }, {
-            headers: {
-                Authorization: `Basic ${encoded}`,
+            const pending = consumeOAuthSession(result.get('state'));
+            if (result.get('result') !== 'success' || !pending) {
+                setFailed(true);
+                return;
             }
-        });
-        oAuthInfo = result.data as NotionOauth;
-    
-    } catch(e) {
-        console.warn('failed get token', e)
-    }
 
-    const stateValue = state ? JSON.parse(state) : undefined;
+            const session = await getNotionSession();
+            if (session.mode !== 'public' || !session.authenticated) {
+                setFailed(true);
+                return;
+            }
+            setOAuthRedirectState(pending.resume);
+            navigate('/', { replace: true });
+        }
 
-    return <Redirector oAuthInfo={oAuthInfo} state={stateValue as OAuthRedirectState} />
+        void finish().catch(() => setFailed(true));
+    }, [hash, navigate, setOAuthRedirectState]);
+
+    return <div>{t(failed ? 'Getting_Access_Token_Error' : 'Getting_Access_Token')}</div>;
 }

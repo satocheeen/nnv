@@ -3,10 +3,10 @@ import { DbDefine } from '@/app/_types/types';
 import { Button, ListGroup, ListGroupItem, Modal, Spinner } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import styles from './SelectDatabaseBody.module.scss';
-import { WorkspaceInfo } from '@/app/api/get_dblist/types';
-import useApi from '@/app/_util/useApi';
+import type { WorkspaceInfo } from '@/shared/api/get_dblist/types';
+import type { NotionSessionStatus } from '@/shared/api/oauth/types';
+import useApi, { getNotionSession } from '@/app/_util/useApi';
 import NotionIcon from '../common/NotionIcon';
-import Image from 'next/image';
 import { Confirm } from '../Confirm';
 import { DbKey } from './SettingDialog';
 import { WorkSettingInfo } from './useSetting';
@@ -34,11 +34,14 @@ export default function SelectDatabaseBody(props: Props) {
     // DB一覧読み込み
     const { getWorkspaceList, executeOAuth } = useApi();
     const [loading, setLoading] = useState(false);
+    const [notionMode, setNotionMode] = useState<NotionSessionStatus['mode']>();
     useEffect(() => {
         const loadDbList = async() => {
             setLoading(true);
             try {
-                const workspaceInfo = await getWorkspaceList();
+                const session = await getNotionSession();
+                setNotionMode(session.mode);
+                const workspaceInfo = await getWorkspaceList(session);
                 setWorkspaceList(workspaceInfo);
             } catch(e) {
                 Confirm.call({
@@ -60,30 +63,31 @@ export default function SelectDatabaseBody(props: Props) {
         });
     }, []);
 
-    const okable = useMemo(() => {
-        return selectedDb !== undefined;
-    }, [selectedDb]);
+    const selectedWorkspace = workspaceList.find((workspace) => workspace.workspaceId === selectedDb?.workspaceId);
+    const okable = selectedWorkspace?.dbDefines.some((db) =>
+        db.id === selectedDb?.dbId && db.properties.some((property) => property.type === 'relation')) ?? false;
 
     const onOk = useCallback(() => {
-        if (selectedDb === undefined) {
-            return;
+        if (okable && selectedDb && selectedWorkspace) {
+            props.onNext(selectedWorkspace.dbDefines, selectedDb);
         }
-        const targetWorkspaceDbList = workspaceList.find(item => item.workspaceId === selectedDb.workspaceId)?.dbDefines ?? [];
-        props.onNext(targetWorkspaceDbList, selectedDb);
-    }, [props, selectedDb, workspaceList]);
+    }, [okable, props, selectedDb, selectedWorkspace]);
 
     const oAuthLink = useMemo(() => {
-        if (!process.env.NEXT_PUBLIC_NOTION_API_CLIENT_ID) return null;
+        if (notionMode !== 'public') return null;
 
         return (
             <p className={styles.AuthMessage}>
-                <a href="#" onClick={executeOAuth}>
+                <a href="#" onClick={(event) => {
+                    event.preventDefault();
+                    void executeOAuth().catch(() => Confirm.call({ message: t('Getting_Access_Token_Error') }));
+                }}>
                     {t('Msg_Auth_Database')}
-                    <Image src='/notion-logo.png' alt="Notion Logo" width='36' height='36' />
+                    <img src='/notion-logo.png' alt="Notion Logo" width='36' height='36' />
                 </a>
             </p>
         )
-    }, [executeOAuth, t])
+    }, [executeOAuth, notionMode, t])
 
     return (
         <>
@@ -106,13 +110,13 @@ export default function SelectDatabaseBody(props: Props) {
                             <ListGroupItem key={workspace.workspaceId}>
                                 {workspace.workspaceName}
                                 <ListGroup>
-                                    {workspace.dbDefines.map(db => {
+                                    {workspace.dbDefines.filter((db) => db.properties.some((property) => property.type === 'relation')).map(db => {
                                         return (
                                             <ListGroupItem action key={db.id} onClick={()=>onDbSelect(workspace.workspaceId, db)} active={selectedDb?.workspaceId === workspace.workspaceId && selectedDb?.dbId===db.id}>
                                                 {db.icon &&
                                                     <NotionIcon icon={db.icon} />
                                                 }
-                                                {db.name}
+                                                {workspace.databaseNames[db.id] ? `${db.name} (${workspace.databaseNames[db.id]})` : db.name}
                                             </ListGroupItem>
                                         )
                                     })}

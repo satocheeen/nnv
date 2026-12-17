@@ -12,6 +12,7 @@ const style = [
             "border-width": 5,
             'background-color': 'data(color)',
             'background-image' : 'data(image)',
+            'background-fit': 'contain',
             width: ImageSize.width,
             height: ImageSize.height,
             shape: 'data(shape)',

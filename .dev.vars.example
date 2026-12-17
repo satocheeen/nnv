@@ -1,0 +1,13 @@
+# Internal Integration (local development)
+# NOTION_INTERNAL_KEY=
+
+# Public Integration
+# NOTION_API_CLIENT_ID=
+# NOTION_SECRET_KEY=
+# NOTION_SESSION_KEY=
+# NOTION_OAUTH_REDIRECT_URL=http://localhost:5173/callback/
+
+# Thumbnail resize limits (optional)
+# IMAGE_RESIZE_LIMIT_BYTES=1048576
+# IMAGE_RESIZE_LIMIT_PIXELS=1000000
+# IMAGE_RESIZE_DAILY_LIMIT=10

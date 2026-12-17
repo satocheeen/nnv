@@ -3,13 +3,15 @@
   "version": "1.1.0-alpha",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
-    "@notionhq/client": "^2.2.15",
+    "@jsquash/webp": "1.5.0",
+    "@notionhq/client": "5.35.0",
+    "@standardagents/sip": "1.0.1",
     "@types/cytoscape": "^3.21.8",
     "@types/cytoscape-cxtmenu": "^3.4.4",
     "@types/cytoscape-edgehandles": "^4.0.4",
@@ -18,10 +20,10 @@
     "cytoscape": "^3.31.0",
     "cytoscape-cxtmenu": "^3.5.0",
     "cytoscape-edgehandles": "^4.0.1",
+    "hono": "^4",
     "i18next": "^24.2.2",
     "i18next-browser-languagedetector": "^8.0.2",
     "jotai": "^2.11.1",
-    "next": "15.1.6",
     "react": "^19.0.0",
     "react-bootstrap": "^2.10.8",
     "react-call": "^1.7.0",
@@ -29,16 +31,22 @@
     "react-i18next": "^15.4.0",
     "react-icons": "^5.4.0",
     "react-markdown": "^9.0.3",
+    "react-router": "^7",
     "sass": "^1.83.4",
     "use-media": "^1.5.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
+    "@cloudflare/vite-plugin": "^1.72.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "15.1.6",
-    "typescript": "^5"
-  }
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "^5",
+    "vite": "^7.3.8",
+    "wrangler": "4.171.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "type": "module"
 }

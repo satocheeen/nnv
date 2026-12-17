@@ -16,6 +16,7 @@ import useSetting, { WorkSettingInfo } from './useSetting';
 import { oAuthRedirectStateAtom } from '@/app/_util/useApi';
 import { useAtom } from 'jotai';
 import { useWatch } from '@/app/_util/useWatch';
+import { isSamePair, isSameProperty } from '@/app/_util/utility';
 
 enum Step {
     SelectDataset,
@@ -40,11 +41,12 @@ export type DatasetInfo = {
 
 type Props = {
     datasetId?: string;
+    resumeAtDatabase?: boolean;
 }
-export const SettingDialog = createCallable<Props, void>(({ call, datasetId }) => {
+export const SettingDialog = createCallable<Props, void>(({ call, datasetId, resumeAtDatabase }) => {
     // 登録・編集対象のデータセット情報
     const [ selectedDatasetId, setSelectedDatasetId ] = useState<string|undefined>(datasetId);
-    const [ step, setStep ] = useState<Step>(datasetId === 'new' ? Step.SelectDb : Step.SelectDataset);
+    const [ step, setStep ] = useState<Step>(resumeAtDatabase || datasetId === 'new' ? Step.SelectDb : Step.SelectDataset);
     const [ workData, setWorkData ] = useState<WorkData>({});
     const { t } = useTranslation();
     const { loadLatestData: getData, createDataset, updateNetworkDefine } = useData();
@@ -133,10 +135,17 @@ export const SettingDialog = createCallable<Props, void>(({ call, datasetId }) =
                     nodeStyle: item.nodeStyle,
                 }
             })
+            const relationList = networkDefine.relationList.map((relation) => {
+                const previous = baseNetworkDefine?.relationList.find((definition) => isSamePair(definition, relation));
+                if (!previous?.arrowStyle) return relation;
+                const { from, to } = previous.arrowStyle;
+                const arrowStyle = isSameProperty(previous.from, relation.from) ? { from, to } : { from: to, to: from };
+                return { ...relation, arrowStyle };
+            });
             const newNetWorkDefine: NetworkDefine = {
                 workspaceId: networkDefine.workspaceId,
                 dbList,
-                relationList: networkDefine.relationList,
+                relationList,
             }
 
             // 定義保存 & カレントデータセット切り替え
@@ -145,7 +154,6 @@ export const SettingDialog = createCallable<Props, void>(({ call, datasetId }) =
                 const id = createDataset(newNetWorkDefine);
                 set(currentDatasetIdAtom, id)
             } else{
-                // TODO: スタイル情報をマージ
                 // 更新
                 updateNetworkDefine({
                     datasetId: selectedDatasetId,
@@ -158,7 +166,7 @@ export const SettingDialog = createCallable<Props, void>(({ call, datasetId }) =
             loadLatestData();
     
             call.end();
-        }, [call, createDataset, loadLatestData, networkDefine, selectedDatasetId, updateNetworkDefine, workData])
+        }, [baseNetworkDefine, call, createDataset, loadLatestData, networkDefine, selectedDatasetId, updateNetworkDefine, workData])
     )
 
     const updateWorkDataByDatasetId = useAtomCallback(

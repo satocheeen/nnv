@@ -5,6 +5,17 @@
   overflow: hidden;
 }
 
+.MigrationProgress {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  background-color: rgba(#fff, .5);
+}
+
+.MigrationToast {
+  max-width: 100vw;
+}
+
 $spinnerSize: 36px;
 .GraphSpinner {
     position: absolute;

@@ -1,4 +1,3 @@
-"use client";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
@@ -14,13 +13,12 @@ import styles from './ControlPanel.module.scss';
 import * as EventController from '../../_util/EventController';
 // import { RootState } from '../store/reducers';
 // import StyleSettingDialog from './setting/StyleSettingDialog';
-// import { Link } from 'react-router-dom';
 // import useOperation from '../store/operation/useOperation';
 // import useData from '../store/data/useData';
 import useMedia from 'use-media';
 import { Confirm } from '../Confirm';
 import { useAtom } from 'jotai';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import useFilter, { filterAtom } from '@/app/_jotai/useFilter';
 import DatasetSelector from './DatasetSelector';
 import useData from '@/app/_jotai/useData';
@@ -118,7 +116,7 @@ export default function ControlPanel() {
                     <CategoryCheckList />
                 </div>
                 <p className={styles.Footer}>
-                    <Link href="/welcome">About</Link>
+                    <Link to="/welcome">About</Link>
                 </p>
             </div>
             {isSp &&

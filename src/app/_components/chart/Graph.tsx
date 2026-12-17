@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-"use client"
 import { currentDatasetAtom, loadingInfoAtom } from '@/app/_jotai/operation';
 import { useAtom } from 'jotai';
 import React, { useEffect, useRef, useState } from 'react';
@@ -8,9 +7,8 @@ import Chart from './Chart';
 import { t } from 'i18next';
 import useGuide, { GuideKind, tempGuideAtom } from '@/app/_components/guide/useGuide';
 import { DbDefine } from '@/app/_types/types';
-import { filterAtom } from '@/app/_jotai/useFilter';
+import useFilter, { filterAtom } from '@/app/_jotai/useFilter';
 import useData from '@/app/_jotai/useData';
-import { useWatch } from '@/app/_util/useWatch';
 import CreatePageDialog from '../CreatePageDialog';
 import { Confirm } from '../Confirm';
 
@@ -23,10 +21,11 @@ export default function Graph() {
     const myRef = useRef(null as HTMLDivElement | null);
     const chartRef = useRef(null as Chart | null);
     const [ filter ] = useAtom(filterAtom);
+    const { clearFilter } = useFilter();
     const [ , setTempGuide ] = useAtom(tempGuideAtom);
     const [ , setLoadingInfo ] = useAtom(loadingInfoAtom);
     const { operatedGuide } = useGuide();
-    const { updatePosition, createRelation, removeRelation } = useData();
+    const { updatePositions, createRelation, removeRelation } = useData();
     const [ createPageDialogTarget, setCreatePageDialogTarget ] = useState<CreatePageDialogTarget|null>(null);
 
     // Cytoscape初期化
@@ -55,9 +54,7 @@ export default function Graph() {
                 },
                 operatedGuide,
             },
-            onNodeMove(args) {
-                updatePosition(args);
-            },
+            onNodesMove: updatePositions,
             onRelayoutStart() {
                 setLoadingInfo({
                     loading: true,
@@ -97,17 +94,31 @@ export default function Graph() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Datasetに変更が加わったら、チャート再描画
-    useWatch(currentDataset, val => {
-        console.log('currentDatasetChanged');
-        chartRef.current?.setDataset(val ?? null);
-        chartRef.current?.redraw();
-    })
+    useEffect(() => {
+        const chart = chartRef.current;
+        if (!chart) return;
+        const previous = chart.dataset;
+        if (currentDataset && previous?.id === currentDataset.id
+            && previous.networkDefine === currentDataset.networkDefine
+            && previous.dataMap === currentDataset.dataMap && previous.edges === currentDataset.edges) {
+            // The chart already moved these nodes. Keep the saved positions without redrawing.
+            chart.dataset = currentDataset;
+            return;
+        }
+        chart.setDataset(currentDataset ?? null);
+        chart.redraw();
+    }, [currentDataset]);
 
-    useWatch(filter, val => {
-        // 表示非表示を切り替え
-        chartRef.current?.setFilter(val);
-    })
+    const datasetId = currentDataset?.id;
+    const dataMap = currentDataset?.dataMap;
+    const edges = currentDataset?.edges;
+    useEffect(() => {
+        clearFilter();
+    }, [datasetId, clearFilter]);
+
+    useEffect(() => {
+        chartRef.current?.setFilter(filter);
+    }, [filter, dataMap, edges]);
 
     return (
         <>

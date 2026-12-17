@@ -1,4 +1,4 @@
-@import '@/app/_styles/global.scss';
+@use '@/app/_styles/global.scss' as *;
 
 .DbName {
     font-size: 120%;

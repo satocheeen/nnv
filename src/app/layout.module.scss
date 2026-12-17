@@ -1,4 +1,4 @@
-@import './_styles/global.scss';
+@use './_styles/global.scss' as *;
 
 .Footer {
     position: fixed;

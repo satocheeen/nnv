@@ -52,16 +52,7 @@ export default function useFilter() {
 
     const clearFilter = useAtomCallback(
         useCallback((get, set) => {
-            set(filterAtom, cur => {
-                const categories = Object.assign({}, cur.categories);
-                Object.keys(categories).forEach(key => {
-                    categories[key] = true;
-                })
-                return {
-                    categories,
-                    keywords: [],
-                }
-            })
+            set(filterAtom, { categories: {}, keywords: [] });
         }, [])
     )
 

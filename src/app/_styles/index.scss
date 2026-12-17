@@ -1,4 +1,4 @@
-@import './global.scss';
+@use './global.scss' as *;
 
 $theme-colors: (
     "primary": $primary-color,
@@ -6,7 +6,7 @@ $theme-colors: (
     "info": $dark-color-50,
 );
 
-@import "~bootstrap/scss/bootstrap";
+@import "bootstrap/scss/bootstrap";
 
 .btn-outline-primary:hover, .btn-outline-secondary:hover,
 .btn-primary, .btn-secondary {
