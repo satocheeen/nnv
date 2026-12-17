@@ -17,7 +17,7 @@ export async function inspectImage(bytes: Uint8Array) {
 
 export async function resizeThumbnail(source: InputSource) {
     await ready();
-    const image = transform(source, { width: 100, height: 100, quality: 50 });
+    const image = transform(source, { width: 150, height: 150, quality: 50 });
     // collect consumes the stream before awaiting metadata. Handle corrupt input on both paths.
     void image.info.catch(() => {});
     void image.stats.catch(() => {});
