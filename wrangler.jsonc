@@ -19,5 +19,11 @@
     "vars": {
         "NOTION_API_CLIENT_ID": "188d872b-594c-80eb-b799-0037e950032d",
         "NOTION_OAUTH_REDIRECT_URL": "https:/nnv.satoko.workers.dev/callback/"
+    },
+    "observability": {
+        "logs": {
+            "enabled": true,
+            "invocation_logs": true
+        }
     }
 }
