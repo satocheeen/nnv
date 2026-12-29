@@ -3,6 +3,9 @@ import { DbDefine, DialogParam } from "../_types/types";
 import { dataSetsAtom } from "./datasets";
 import { atomWithStorage } from "jotai/utils";
 
+// Open the shared creation flow without touching the currently displayed dataset.
+export const newNetworkSetupAtom = atom(false);
+
 export const visitedAtom = atomWithStorage('visited', false, undefined, { getOnInit: true });
 export const currentDatasetIdAtom = atomWithStorage<string|undefined>('currentDataSourceDatasetId', undefined);
 

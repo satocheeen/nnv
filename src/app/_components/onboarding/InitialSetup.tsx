@@ -11,13 +11,17 @@ import type { NotionSessionStatus } from '@/shared/api/oauth/types';
 import { buildInitialNetwork, resolveSetup, sameKey } from './setupModel';
 import styles from './InitialSetup.module.scss';
 
-export default function InitialSetup({ onCreating, onCreated }: { onCreating: (value: boolean) => void; onCreated: () => void }) {
+export default function InitialSetup({ onCreating, onCreated, onCancel }: {
+    onCreating: (value: boolean) => void;
+    onCreated: () => void;
+    onCancel?: () => void;
+}) {
     const { t } = useTranslation();
     const { executeOAuth, getWorkspaceList } = useApi();
     const { createDataset, removeNetworkDefine, loadLatestData } = useData();
     const [resume, setResume] = useAtom(oAuthRedirectStateAtom);
     const resumeRef = useRef(resume?.state === 'initial-setup' ? resume : undefined);
-    const setCurrent = useSetAtom(currentDatasetIdAtom);
+    const [currentDatasetId, setCurrent] = useAtom(currentDatasetIdAtom);
     const setVisited = useSetAtom(visitedAtom);
     const loadingInfo = useAtomValue(loadingInfoAtom);
     const [step, setStep] = useState(1);
@@ -96,6 +100,7 @@ export default function InitialSetup({ onCreating, onCreated }: { onCreating: (v
         setBusy(true);
         setError('');
         onCreating(true);
+        const previousDatasetId = currentDatasetId;
         let id: string | undefined;
         try {
             id = createDataset(definition);
@@ -105,7 +110,10 @@ export default function InitialSetup({ onCreating, onCreated }: { onCreating: (v
             onCreated();
         } catch {
             if (id) {
-                try { removeNetworkDefine(id); }
+                try {
+                    removeNetworkDefine(id);
+                    setCurrent(previousDatasetId);
+                }
                 catch { /* If browser storage fails, leave saved data available to recover. */ }
             }
             setError(t('Error_GetData'));
@@ -136,10 +144,13 @@ export default function InitialSetup({ onCreating, onCreated }: { onCreating: (v
         <div className={styles.page}>
             <header className={styles.header}>
                 <div className={styles.brand}><img src="/icon.svg" alt="" /> <div>NNV<small>Notion Network Viewer</small></div></div>
-                {!loading && session?.authenticated && <span className={styles.connected}>✓ {t('Setup_Connected')}</span>}
+                <div className={styles.headerActions}>
+                    {!loading && session?.authenticated && <span className={styles.connected}>✓ {t('Setup_Connected')}</span>}
+                    {onCancel && <button className={styles.secondary} disabled={busy || loading} onClick={() => { setResume(undefined); onCancel(); }}>{t('Setup_Cancel')}</button>}
+                </div>
             </header>
             <main className={styles.main}>
-                <ol className={styles.steps} aria-label={t('Setup_First')}>
+                <ol className={styles.steps} aria-label={t(onCancel ? 'Setup_New' : 'Setup_First')}>
                     {labels.map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={step === index + 1 ? styles.active : step > index + 1 ? styles.completed : ''}><span>{step > index + 1 ? '✓' : index + 1}</span>{label}</li>)}
                 </ol>
                 {loading ? <div className={styles.center} role="status">{t('Setup_Loading')}</div> : <>
@@ -161,7 +172,7 @@ export default function InitialSetup({ onCreating, onCreated }: { onCreating: (v
                     </section>}
                     {step > 1 && <>
                         <div className={styles.heading}>
-                            <h1>{t(step === 2 ? 'Setup_ChooseTitle' : 'Setup_CreateTitle')}</h1>
+                            <h1>{t(step === 2 ? 'Setup_ChooseTitle' : onCancel ? 'Setup_CreateAnotherTitle' : 'Setup_CreateTitle')}</h1>
                             {step === 3 && <p>{t('Setup_CreateBody')}</p>}
                         </div>
                         <div className={showPreview ? styles.grid : styles.single}>

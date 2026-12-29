@@ -5,6 +5,7 @@ const oauthSessionKey = 'nnv-notion-oauth';
 export type OAuthRedirectState = {
     state: 'select-database';
     datasetId: string;
+    editDraft?: { relations?: PropertyKey[]; properties?: PropertyKey[] };
 } | {
     state: 'initial-setup';
     workspaceId?: string;
