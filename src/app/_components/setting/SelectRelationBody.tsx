@@ -53,9 +53,6 @@ export default function SelectRelationBody(props: Props) {
         })
     }, [relationItems, selectedRelations])
 
-    const okable = useMemo(() => {
-        return selectedRelations.length > 0;
-    }, [selectedRelations.length])
 
     const handleChangeSelect = useCallback((item: DbRelItemWithSelected, val: boolean) => {
         const key: RelationKey = {
@@ -113,7 +110,7 @@ export default function SelectRelationBody(props: Props) {
                 }
             </Modal.Body>
             <Modal.Footer>
-                <Button disabled={!okable} onClick={()=>props.onNext(selectedRelations)}>
+                <Button onClick={()=>props.onNext(selectedRelations)}>
                     {t('Next')}
                 </Button>
                 <Button variant="outline-secondary" onClick={props.onBack}>{t('Back')}</Button>

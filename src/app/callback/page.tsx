@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { consumeOAuthSession } from '../_util/oauthSession';
 import { getNotionSession, oAuthRedirectStateAtom } from '../_util/useApi';
 
@@ -41,5 +41,5 @@ export default function CallbackPage() {
         void finish().catch(() => setFailed(true));
     }, [hash, navigate, setOAuthRedirectState]);
 
-    return <div>{t(failed ? 'Getting_Access_Token_Error' : 'Getting_Access_Token')}</div>;
+    return <div className='p-4' role='status'>{t(failed ? 'Getting_Access_Token_Error' : 'Getting_Access_Token')}{failed && <p><Link to='/'>{t('Back')}</Link></p>}</div>;
 }

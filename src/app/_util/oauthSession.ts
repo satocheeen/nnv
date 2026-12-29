@@ -1,8 +1,15 @@
+import type { PropertyKey } from '../_types/types';
+
 const oauthSessionKey = 'nnv-notion-oauth';
 
 export type OAuthRedirectState = {
     state: 'select-database';
     datasetId: string;
+} | {
+    state: 'initial-setup';
+    workspaceId?: string;
+    rootId?: string;
+    relations?: PropertyKey[];
 };
 
 export function saveOAuthSession(state: string, resume?: OAuthRedirectState) {

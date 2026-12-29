@@ -11,8 +11,8 @@ export default function Welcome() {
     const navigate = useNavigate();
     const onStart = useAtomCallback(
         useCallback((get, set) => {
-            navigate('/');
             set(visitedAtom, true);
+            navigate('/');
         }, [navigate])
     );
 
