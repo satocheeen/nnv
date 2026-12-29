@@ -1,275 +1,90 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import * as EventController from '@/app/_util/EventController';
-import { Confirm } from '../Confirm';
 import useData, { dataSetsAtom } from '@/app/_jotai/useData';
 import { useAtomCallback } from 'jotai/utils';
 import { currentDatasetIdAtom, newNetworkSetupAtom } from '@/app/_jotai/operation';
 import SelectDatasetBody from './SelectDatasetBody';
-import SelectDatabaseBody from './SelectDatabaseBody';
-import SelectRelationBody, { RelationKey } from './SelectRelationBody';
-import SelectFilterPropertyBody from './SelectFilterPropertyBody';
+import type { RelationKey } from './SelectRelationBody';
 import { createCallable } from 'react-call';
-import { DbDefine, NetworkDefine, PropertyKey } from '@/app/_types/types';
-import useSetting, { WorkSettingInfo } from './useSetting';
+import type { DbDefine, NetworkDefine, PropertyKey } from '@/app/_types/types';
 import { oAuthRedirectStateAtom } from '@/app/_util/useApi';
-import { useAtom } from 'jotai';
-import { useWatch } from '@/app/_util/useWatch';
-import { isSamePair, isSameProperty } from '@/app/_util/utility';
+import { useAtomValue } from 'jotai';
+import EditNetworkBody from './EditNetworkBody';
+import { applyNetworkEdit, type EditDraft } from './editNetworkModel';
 
-enum Step {
-    SelectDataset,
-    SelectDb,
-    SelectRelationCol,
-    SelectFilterCol,
-}
-
-export type DbKey = {
-    workspaceId: string;
-    dbId: string;
-}
+// Retain these shared types used by the advanced setting helpers.
+export type DbKey = { workspaceId: string; dbId: string };
 export type WorkData = {
-    targetWorkspaceDbList?: DbDefine[];  // 基点データベースの属するワークスペースに存在するDB一覧
-    targetRelations?: RelationKey[];     // 使用するリレーション項目
-    targetProperties?: PropertyKey[];  // 使用するフィルタやURL項目
-}
-export type DatasetInfo = {
-    id: string;
-    networkDefine: NetworkDefine;  // 編集の場合、変更前のものをセットする
-}
+    targetWorkspaceDbList?: DbDefine[];
+    targetRelations?: RelationKey[];
+    targetProperties?: PropertyKey[];
+};
+export type DatasetInfo = { id: string; networkDefine: NetworkDefine };
 
-type Props = {
-    datasetId?: string;
-    resumeAtDatabase?: boolean;
-}
-export const SettingDialog = createCallable<Props, void>(({ call, datasetId, resumeAtDatabase }) => {
-    // 登録・編集対象のデータセット情報
-    const [ selectedDatasetId, setSelectedDatasetId ] = useState<string|undefined>(datasetId);
-    const [ step, setStep ] = useState<Step>(resumeAtDatabase || datasetId === 'new' ? Step.SelectDb : Step.SelectDataset);
-    const [ workData, setWorkData ] = useState<WorkData>({});
+type Props = { datasetId?: string; resumeAtDatabase?: boolean; editDraft?: EditDraft };
+export const SettingDialog = createCallable<Props, void>(({ call, datasetId, resumeAtDatabase, editDraft }) => {
+    const [selectedDatasetId, setSelectedDatasetId] = useState<string | undefined>(resumeAtDatabase ? datasetId : undefined);
+    const [resumedDraft, setResumedDraft] = useState(editDraft);
+    const [busy, setBusy] = useState(false);
     const { t } = useTranslation();
-    const { loadLatestData: getData, createDataset, updateNetworkDefine } = useData();
+    const datasets = useAtomValue(dataSetsAtom);
+    const dataset = datasets.find(item => item.id === selectedDatasetId);
+    const { loadLatestData } = useData();
 
-    // 編集前のNetworkDefine情報
-    const [ datasets ] = useAtom(dataSetsAtom);
-    const baseNetworkDefine = useMemo(() => {
-        const target = datasets.find(item => item.id === selectedDatasetId);
-        return target?.networkDefine;
-    }, [datasets, selectedDatasetId])
+    const close = useAtomCallback(useCallback((_get, set) => {
+        if (busy) return;
+        set(oAuthRedirectStateAtom, undefined);
+        call.end();
+    }, [busy, call]));
 
-    const [ baseDb, setBaseDb ] = useState<DbKey|undefined>();
-    const workSettingInfo = useMemo((): WorkSettingInfo | undefined => {
-        if (baseNetworkDefine) {
-            return {
-                type: 'edit',
-                baseNetworkDefine,
-                workData,
-            }
-        } else {
-            return {
-                type: 'new',
-                baseDb,
-                workData,
-            }
-        }
-    }, [baseDb, baseNetworkDefine, workData])
-    
-    
-    // 最新のストア状態で実行したいので、useCallbackは使用していない
-    const loadLatestData = useCallback(async() => {
-        // 最新データ取得
-        await Confirm.call({
-            message: t('Msg_Load_LatestData'),
-        })
-
-        // setLoading(true);
-        try {
-            await getData();
-
-            EventController.fireEvent(EventController.Event.ChartReLayout);
-        } catch (e) {
-            Confirm.call({
-                message: t('Error_GetData') + '\n' + e,
-            })
-        } finally {
-            // setLoading(false);
-        }
-
-    }, [t, getData]);
-
-    // OAuthリダイレクト後の復帰用
-    const [ , setOAuthRedirectState ] = useAtom(oAuthRedirectStateAtom);
-    useWatch(step, val => {
-        if (val === Step.SelectDb && selectedDatasetId) {
-            setOAuthRedirectState({
-                state: 'select-database',
-                datasetId: selectedDatasetId,
-            });
-        } else {
-            setOAuthRedirectState(undefined);
-        }
-    }, { immediate: true })
-
-    const { networkDefine } = useSetting({
-        data: workSettingInfo,
-    });
-    const handleSave = useAtomCallback(
-        useCallback((get, set, targets: PropertyKey[]) => {
-            if (!workData || !selectedDatasetId || !networkDefine) {
-                console.warn('想定外', workData, selectedDatasetId);
-                return;
-            }
-
-            const dbList = networkDefine.dbList.map((item): DbDefine => {
-                return {
-                    id: item.id,
-                    icon: item.icon,
-                    name: item.name,
-                    properties: item.properties.filter(prop => {
-                        if (!targets) return false;
-                        if (prop.type === 'relation') return true;
-                        const hit = targets.some(t => t.dbId === item.id && t.propertyId === prop.id);
-                        return hit;
-                    }),
-                    nodeStyle: item.nodeStyle,
-                }
-            })
-            const relationList = networkDefine.relationList.map((relation) => {
-                const previous = baseNetworkDefine?.relationList.find((definition) => isSamePair(definition, relation));
-                if (!previous?.arrowStyle) return relation;
-                const { from, to } = previous.arrowStyle;
-                const arrowStyle = isSameProperty(previous.from, relation.from) ? { from, to } : { from: to, to: from };
-                return { ...relation, arrowStyle };
-            });
-            const newNetWorkDefine: NetworkDefine = {
-                workspaceId: networkDefine.workspaceId,
-                dbList,
-                relationList,
-            }
-
-            // 定義保存 & カレントデータセット切り替え
-            if (selectedDatasetId === 'new') {
-                // 新規追加
-                const id = createDataset(newNetWorkDefine);
-                set(currentDatasetIdAtom, id)
-            } else{
-                // 更新
-                updateNetworkDefine({
-                    datasetId: selectedDatasetId,
-                    networkDefine: newNetWorkDefine,
-                    dataClear: true,
-                })
-                set(currentDatasetIdAtom, selectedDatasetId)
-            }
-            // 最新データ取得
-            loadLatestData();
-    
+    const selectDataset = useAtomCallback(useCallback((_get, set, id: string) => {
+        set(oAuthRedirectStateAtom, undefined);
+        if (id === 'new') {
+            set(newNetworkSetupAtom, true);
             call.end();
-        }, [baseNetworkDefine, call, createDataset, loadLatestData, networkDefine, selectedDatasetId, updateNetworkDefine, workData])
-    )
-
-    const updateWorkDataByDatasetId = useAtomCallback(
-        useCallback((get, set, datasetId: string) => {
-            const datasets = get(dataSetsAtom);
-            const target = datasets.find(item => item.id === datasetId);
-            console.log('setWorkData', target);
-            setSelectedDatasetId(datasetId);
-        }, [])
-    )
-
-    const handleNextSelectDataset = useAtomCallback(
-        useCallback((get, set, datasetId: string) => {
-            if (datasetId === 'new') {
-                set(newNetworkSetupAtom, true);
-                set(oAuthRedirectStateAtom, undefined);
-                call.end();
-                return;
-            }
-            console.log('datasetId', datasetId);
-            setStep(cur => cur + 1);
-            if (selectedDatasetId === datasetId) return;
-            setSelectedDatasetId(datasetId);
-            updateWorkDataByDatasetId(datasetId);
-        }, [call, selectedDatasetId, updateWorkDataByDatasetId])
-    )
-
-    if (datasetId && !workData) {
-        updateWorkDataByDatasetId(datasetId);
-    }
-
-    const handleNextSelectDatabase = useCallback((targetWorkspaceDbList: DbDefine[], baseDbKey: DbKey) => {
-        setWorkData(cur => {
-            return {
-                targetWorkspaceDbList,
-                targetRelations: cur?.targetRelations,
-                targetProperties: cur?.targetProperties,
-            }
-        })
-        setBaseDb(baseDbKey);
-        setStep(cur => cur + 1);
-    }, [])
-
-    const handleNextSelectRealtion = useCallback((rels: RelationKey[]) => {
-        setWorkData(cur => {
-            if (!cur)  {
-                console.warn('想定外');
-                return cur;
-            }
-            return {
-                targetWorkspaceDbList: cur.targetWorkspaceDbList,
-                targetRelations: rels,
-                targetProperties: cur.targetProperties,
-            }
-        })
-        setStep(cur => cur + 1);
-    }, [])
-
-    const onBack = useCallback(() => {
-        setStep(cur => cur -1);
-    }, []);
-
-    const body = useMemo(() => {
-        switch(step) {
-            case Step.SelectDataset:
-                return <SelectDatasetBody onNext={handleNextSelectDataset} onClose={()=>call.end()} />
-            case Step.SelectDb:
-                if (!workSettingInfo) {
-                    console.warn('想定外 workSettingInfo undefined' )
-                    return null;
-                }
-                return <SelectDatabaseBody
-                        onNext={handleNextSelectDatabase}
-                        onBack={onBack}
-                        data={workSettingInfo}
-                        />;
-            case Step.SelectRelationCol:
-                if (!workSettingInfo) {
-                    console.warn('想定外')
-                    return null;
-                }
-                return <SelectRelationBody
-                        data={workSettingInfo}
-                        onNext={handleNextSelectRealtion}
-                        onBack={onBack} />;
-            case Step.SelectFilterCol:
-                if (!workSettingInfo) {
-                    console.warn('想定外')
-                    return null;
-                }
-                return <SelectFilterPropertyBody
-                        data={workSettingInfo}
-                        onSave={handleSave}
-                        onBack={onBack} />
+            return;
         }
-    }, [step, handleNextSelectDataset, selectedDatasetId, handleNextSelectDatabase, onBack, workSettingInfo, handleNextSelectRealtion, handleSave, call])
+        setResumedDraft(undefined);
+        setSelectedDatasetId(id);
+    }, [call]));
+
+    const save = useAtomCallback(useCallback(async (get, set, definition: NetworkDefine) => {
+        const previous = get(dataSetsAtom).find(item => item.id === selectedDatasetId);
+        if (!previous) throw new Error('Dataset not found');
+        const previousCurrent = get(currentDatasetIdAtom);
+
+        // Keep all retained nodes, cached thumbnails and saved positions. Refresh
+        // only after the safe definition update; do not trigger a whole-graph layout.
+        try {
+            set(dataSetsAtom, list => list.map(item => item.id === previous.id ? applyNetworkEdit(item, definition) : item));
+            set(currentDatasetIdAtom, previous.id);
+            await loadLatestData();
+        } catch (error) {
+            // Restore the original graph on an API/storage failure, not a partially loaded edit.
+            set(dataSetsAtom, list => list.map(item => item.id === previous.id ? previous : item));
+            set(currentDatasetIdAtom, previousCurrent);
+            throw error;
+        }
+        set(oAuthRedirectStateAtom, undefined);
+        call.end();
+    }, [call, loadLatestData, selectedDatasetId]));
 
     return (
-        <Modal show onHide={()=>call.end()} backdrop="static">
-            <Modal.Header closeButton>
-                {t('Setting')}
+        <Modal show size={dataset ? 'lg' : undefined} onHide={close} backdrop="static" keyboard={!busy}>
+            <Modal.Header closeButton={!busy}>
+                <Modal.Title>{dataset ? t('Edit_Title') : t('Setting')}</Modal.Title>
             </Modal.Header>
-            {body}
+            {dataset ? <EditNetworkBody
+                key={dataset.id}
+                dataset={dataset}
+                resume={resumedDraft}
+                busy={busy}
+                onBusy={setBusy}
+                onSave={save}
+                onCancel={close}
+                onBack={() => { setResumedDraft(undefined); setSelectedDatasetId(undefined); }}
+            /> : <SelectDatasetBody onNext={selectDataset} onClose={close} />}
         </Modal>
-    )
-})
+    );
+});

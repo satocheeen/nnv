@@ -32,6 +32,10 @@ export default function CallbackPage() {
                 setOAuthRedirectState(pending.resume);
                 setNewNetworkSetup(true);
             }
+            if (pending?.resume?.state === 'select-database' && pending.resume.editDraft) {
+                // Return to the editing draft even if the permission flow is cancelled.
+                setOAuthRedirectState(pending.resume);
+            }
             if (result.get('result') !== 'success' || !pending) {
                 setFailed(true);
                 return;

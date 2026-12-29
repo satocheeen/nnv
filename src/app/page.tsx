@@ -51,6 +51,7 @@ export default function Home() {
                 return SettingDialog.call({
                     datasetId: oAuthRedirectState.datasetId,
                     resumeAtDatabase: true,
+                    editDraft: oAuthRedirectState.editDraft,
                 });
             }
         }, [])
