@@ -1,5 +1,5 @@
 import styles from "./page.module.scss";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SettingDialog } from "./_components/setting/SettingDialog";
 import { dataSetsAtom } from "./_jotai/useData";
 import { useThumbnails } from "./_jotai/useThumbnails";
@@ -13,6 +13,8 @@ import Guide from "./_components/guide/Guide";
 import Graph from "./_components/chart/Graph";
 import { oAuthRedirectStateAtom } from "./_util/useApi";
 import { useLegacyMigration } from './_migration/useLegacyMigration';
+import * as EventController from "./_util/EventController";
+import InitialSetup from "./_components/onboarding/InitialSetup";
 import MigrationMessages from './_migration/MigrationMessages';
 
 
@@ -24,6 +26,10 @@ export default function Home() {
     const migration = useLegacyMigration();
     const { pending, issues, completed } = migration.report;
     const showMigration = pending > 0 || issues.length > 0;
+    const [datasets] = useAtom(dataSetsAtom);
+    const [creatingFirst, setCreatingFirst] = useState(false);
+    const [firstCreated, setFirstCreated] = useState(false);
+    const showInitialSetup = !migration.running && !showMigration && !completed && (datasets.length === 0 || creatingFirst);
 
     const checkShowSettingDialog = useAtomCallback(
         useCallback(async(get, set, allowCreate: boolean) => {
@@ -50,7 +56,7 @@ export default function Home() {
     const [ visited ] = useAtom(visitedAtom);
     // 起動時
     useEffect(() => {
-        if (migration.running || (showMigration && !migration.dismissed)) return;
+        if (migration.running || showInitialSetup || (showMigration && !migration.dismissed)) return;
         // 最初の訪問時はWelcome画面に遷移
         if (!visited && !showMigration && !completed) {
             navigate('/welcome');
@@ -67,9 +73,23 @@ export default function Home() {
             }
         }, 500)
         return () => clearTimeout(timer);
-    }, [checkShowSettingDialog, completed, migration.dismissed, migration.running, navigate, showMigration, visited]);
+    }, [checkShowSettingDialog, completed, migration.dismissed, migration.running, navigate, showMigration, showInitialSetup, visited]);
 
     const [ loadingInfo ] = useAtom(loadingInfoAtom);
+
+    useEffect(() => {
+        if (!firstCreated || showInitialSetup) return;
+        // Graph registers its existing layout listener when it mounts.
+        const frame = requestAnimationFrame(() => {
+            if (datasets.some(dataset => Object.values(dataset.dataMap).some(source => source.items.length))) {
+                EventController.fireEvent(EventController.Event.ChartReLayout);
+            }
+            setFirstCreated(false);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [firstCreated, showInitialSetup, datasets]);
+
+    if (showInitialSetup) return <InitialSetup onCreating={setCreatingFirst} onCreated={() => setFirstCreated(true)} />;
 
     return (
         <div>
