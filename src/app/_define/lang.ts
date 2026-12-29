@@ -32,6 +32,9 @@ const resources = {
             'Migration_Retry': 'Retry migration',
 
             'Setup_First': "First-time setup",
+            'Setup_New': "New network graph",
+            'Setup_Cancel': "Cancel",
+            'Setup_CreateAnotherTitle': "Create your network graph",
             'Setup_Permission': "Connect",
             'Setup_Data': "Choose data",
             'Setup_Create': "Create graph",
@@ -149,6 +152,9 @@ const resources = {
             'Migration_Retry': '移行を再試行',
 
             'Setup_First': "はじめてのセットアップ",
+            'Setup_New': "新規ネットワーク図の作成",
+            'Setup_Cancel': "キャンセル",
+            'Setup_CreateAnotherTitle': "ネットワーク図を作りましょう",
             'Setup_Permission': "Notionと接続",
             'Setup_Data': "データを選ぶ",
             'Setup_Create': "図を作る",

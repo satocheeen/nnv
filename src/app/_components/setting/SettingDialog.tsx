@@ -5,7 +5,7 @@ import * as EventController from '@/app/_util/EventController';
 import { Confirm } from '../Confirm';
 import useData, { dataSetsAtom } from '@/app/_jotai/useData';
 import { useAtomCallback } from 'jotai/utils';
-import { currentDatasetIdAtom } from '@/app/_jotai/operation';
+import { currentDatasetIdAtom, newNetworkSetupAtom } from '@/app/_jotai/operation';
 import SelectDatasetBody from './SelectDatasetBody';
 import SelectDatabaseBody from './SelectDatabaseBody';
 import SelectRelationBody, { RelationKey } from './SelectRelationBody';
@@ -180,12 +180,18 @@ export const SettingDialog = createCallable<Props, void>(({ call, datasetId, res
 
     const handleNextSelectDataset = useAtomCallback(
         useCallback((get, set, datasetId: string) => {
+            if (datasetId === 'new') {
+                set(newNetworkSetupAtom, true);
+                set(oAuthRedirectStateAtom, undefined);
+                call.end();
+                return;
+            }
             console.log('datasetId', datasetId);
             setStep(cur => cur + 1);
             if (selectedDatasetId === datasetId) return;
             setSelectedDatasetId(datasetId);
             updateWorkDataByDatasetId(datasetId);
-        }, [selectedDatasetId, updateWorkDataByDatasetId])
+        }, [call, selectedDatasetId, updateWorkDataByDatasetId])
     )
 
     if (datasetId && !workData) {

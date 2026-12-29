@@ -6,7 +6,7 @@ import { useThumbnails } from "./_jotai/useThumbnails";
 import { useAtomCallback } from "jotai/utils";
 import { Spinner } from "react-bootstrap";
 import { useAtom } from "jotai";
-import { loadingInfoAtom, visitedAtom } from "./_jotai/operation";
+import { loadingInfoAtom, visitedAtom, newNetworkSetupAtom } from "./_jotai/operation";
 import { useNavigate } from "react-router";
 import ControlPanel from "./_components/panel/ControlPanel";
 import Guide from "./_components/guide/Guide";
@@ -28,27 +28,29 @@ export default function Home() {
     const showMigration = pending > 0 || issues.length > 0;
     const [datasets] = useAtom(dataSetsAtom);
     const [visited] = useAtom(visitedAtom);
-    const [creatingFirst, setCreatingFirst] = useState(false);
-    const [firstCreated, setFirstCreated] = useState(false);
-    const showInitialSetup = visited && !migration.running && !showMigration && !completed && (datasets.length === 0 || creatingFirst);
+    const [newNetworkSetup, setNewNetworkSetup] = useAtom(newNetworkSetupAtom);
+    const [creatingNetwork, setCreatingNetwork] = useState(false);
+    const [networkCreated, setNetworkCreated] = useState(false);
+    const showInitialSetup = !migration.running && (
+        (visited && !showMigration && !completed && datasets.length === 0) ||
+        ((newNetworkSetup || creatingNetwork) && (!showMigration || migration.dismissed))
+    );
 
     const checkShowSettingDialog = useAtomCallback(
-        useCallback(async(get, set, allowCreate: boolean) => {
+        useCallback(async(get, set) => {
             // OAuthのリダイレクトStateがあるなら遷移する
             const oAuthRedirectState = get(oAuthRedirectStateAtom);
             if (oAuthRedirectState?.state === 'select-database') {
                 // 設定画面を開く
                 set(oAuthRedirectStateAtom, undefined);
+                // A legacy OAuth session for a new graph also enters the shared wizard.
+                if (oAuthRedirectState.datasetId === 'new') {
+                    set(newNetworkSetupAtom, true);
+                    return;
+                }
                 return SettingDialog.call({
                     datasetId: oAuthRedirectState.datasetId,
                     resumeAtDatabase: true,
-                });
-            }
-            const datasets = get(dataSetsAtom);
-            if (allowCreate && datasets.length === 0) {
-                // データセットが存在しない場合も、設定画面を開く
-                return SettingDialog.call({
-                    datasetId: 'new',
                 });
             }
         }, [])
@@ -65,7 +67,7 @@ export default function Home() {
         const timer = setTimeout(async() => {
             // ダイアログの二重起動を防ぐ
             if (settingDlgPromise) return;
-            settingDlgPromise = checkShowSettingDialog(!showMigration && !completed);
+            settingDlgPromise = checkShowSettingDialog();
             try {
                 await settingDlgPromise;
             } finally {
@@ -78,18 +80,25 @@ export default function Home() {
     const [ loadingInfo ] = useAtom(loadingInfoAtom);
 
     useEffect(() => {
-        if (!firstCreated || showInitialSetup) return;
+        if (!networkCreated || showInitialSetup) return;
         // Graph registers its existing layout listener when it mounts.
         const frame = requestAnimationFrame(() => {
             if (datasets.some(dataset => Object.values(dataset.dataMap).some(source => source.items.length))) {
                 EventController.fireEvent(EventController.Event.ChartReLayout);
             }
-            setFirstCreated(false);
+            setNetworkCreated(false);
         });
         return () => cancelAnimationFrame(frame);
-    }, [firstCreated, showInitialSetup, datasets]);
+    }, [networkCreated, showInitialSetup, datasets]);
 
-    if (showInitialSetup) return <InitialSetup onCreating={setCreatingFirst} onCreated={() => setFirstCreated(true)} />;
+    if (showInitialSetup) return <InitialSetup
+        onCreating={setCreatingNetwork}
+        onCreated={() => {
+            setNetworkCreated(true);
+            setNewNetworkSetup(false);
+        }}
+        onCancel={newNetworkSetup && datasets.length > 0 ? () => setNewNetworkSetup(false) : undefined}
+    />;
 
     return (
         <div>
