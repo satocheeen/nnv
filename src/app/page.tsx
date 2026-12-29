@@ -27,9 +27,10 @@ export default function Home() {
     const { pending, issues, completed } = migration.report;
     const showMigration = pending > 0 || issues.length > 0;
     const [datasets] = useAtom(dataSetsAtom);
+    const [visited] = useAtom(visitedAtom);
     const [creatingFirst, setCreatingFirst] = useState(false);
     const [firstCreated, setFirstCreated] = useState(false);
-    const showInitialSetup = !migration.running && !showMigration && !completed && (datasets.length === 0 || creatingFirst);
+    const showInitialSetup = visited && !migration.running && !showMigration && !completed && (datasets.length === 0 || creatingFirst);
 
     const checkShowSettingDialog = useAtomCallback(
         useCallback(async(get, set, allowCreate: boolean) => {
@@ -53,7 +54,6 @@ export default function Home() {
         }, [])
     )
     
-    const [ visited ] = useAtom(visitedAtom);
     // 起動時
     useEffect(() => {
         if (migration.running || showInitialSetup || (showMigration && !migration.dismissed)) return;
