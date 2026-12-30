@@ -21,9 +21,9 @@ export default function Welcome() {
     return (
         <div className={styles.Container}>
             <div className={styles.Header}>
-                <h1>Welcome to Notion Network Viewer!</h1>
+                <h1>Welcome to Knowledge Network Viewer!</h1>
                 <div className={styles.ImageArea}>
-                    <img src='/nnv-img.png' alt="title" />
+                    <img src='/knv-img.png' alt="title" />
                 </div>
                 <Button size="lg" onClick={onStart}>{t('Start')}</Button>
             </div>

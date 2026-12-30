@@ -143,7 +143,7 @@ export default function InitialSetup({ onCreating, onCreated, onCancel }: {
     return (
         <div className={styles.page}>
             <header className={styles.header}>
-                <div className={styles.brand}><img src="/icon.svg" alt="" /> <div>NNV<small>Notion Network Viewer</small></div></div>
+                <div className={styles.brand}><img src="/icon.svg" alt="" /> <div>KNV<small>Knowledge Network Viewer</small></div></div>
                 <div className={styles.headerActions}>
                     {!loading && session?.authenticated && <span className={styles.connected}>✓ {t('Setup_Connected')}</span>}
                     {onCancel && <button className={styles.secondary} disabled={busy || loading} onClick={() => { setResume(undefined); onCancel(); }}>{t('Setup_Cancel')}</button>}

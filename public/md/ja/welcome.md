@@ -23,7 +23,7 @@
     
     ![リレーション項目](/img/clothes-relation.png)
     
-3. Notion Network Viewerで表示すると、このように可視化できます。
+3. Knowledge Network Viewerで表示すると、このように可視化できます。
     
     ![コーディネート可視化](/img/clothes-nnv.png)
     
@@ -34,6 +34,6 @@
     
     ![アイデアDB](/img/idea-db.png)
     
-2. Notion Network Viewerで表示すると、このように可視化できます。
+2. Knowledge Network Viewerで表示すると、このように可視化できます。
     
     ![アイデア可視化](/img/idea-nnv.png)

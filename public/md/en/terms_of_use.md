@@ -10,7 +10,7 @@ In addition to the Terms of Use, we may establish various rules and regulations 
 
 ## 2. User Registration
 
-Notion Network Viewer don’t require the user registration.  You only need to authorize the Notion.
+Knowledge Network Viewer don’t require the user registration.  You only need to authorize the Notion.
 
 ## 3. Price
 

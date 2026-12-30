@@ -1,4 +1,4 @@
-Notion Network Viewer visualizes the relations of your Notion’s pages connected with other pages by relational properties.
+Knowledge Network Viewer visualizes the relations of your Notion’s pages connected with other pages by relational properties.
 
 ## Features
 
@@ -7,7 +7,7 @@ Notion Network Viewer visualizes the relations of your Notion’s pages connecte
 - Create page on the chart
 - Filtering by multi select properties or select properties
 
-The visualization data is stored in your browser.  The previous state is restored when you access Notion Network Viewer again.
+The visualization data is stored in your browser.  The previous state is restored when you access Knowledge Network Viewer again.
 
 ## Use Cases
 
@@ -23,7 +23,7 @@ The visualization data is stored in your browser.  The previous state is restore
 
     ![Relation property](/img/clothes-relation.png)
     
-3. Notion Network Viewer visualize the relation as below.
+3. Knowledge Network Viewer visualize the relation as below.
     
     ![Visualize cooordinate](/img/clothes-nnv.png)
     
@@ -34,6 +34,6 @@ The visualization data is stored in your browser.  The previous state is restore
     
     ![Idea DBB](/img/idea-db.png)
     
-3. Notion Network Viewer visualize the relation as below.
+3. Knowledge Network Viewer visualize the relation as below.
     
     ![Visualize idea](/img/idea-nnv.png)

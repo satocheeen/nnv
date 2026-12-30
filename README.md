@@ -1,6 +1,6 @@
 <div align="center">
   <h1>
-    Notion Network Viewer
+    Knowledge Network Viewer
   </h1>
   <div>
     <img src="https://img.shields.io/badge/-React-grey.svg?logo=react&flat" alt="React" />
@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/-TypeScript-gray.svg?logo=typescript&flat" alt="TypeScript" />
   </div>
 
-  <img src="./public/nnv-img.png" width="400" />
+  <img src="./public/knv-img.png" width="400" />
   <p>
     <a href="https://nnv.satocheeen.com/">
         Web Site
