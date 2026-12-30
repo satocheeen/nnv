@@ -17,7 +17,7 @@
         ]
     },
     "vars": {
-        "NOTION_API_CLIENT_ID": "188d872b-594c-80eb-b799-0037e950032d",
+        "NOTION_API_CLIENT_ID": "ef9ba1e2-4acb-4740-a99b-7e015c1b6cf8",
     },
     "observability": {
         "logs": {
