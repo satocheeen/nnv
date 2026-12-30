@@ -143,7 +143,7 @@ export default function InitialSetup({ onCreating, onCreated, onCancel }: {
     return (
         <div className={styles.page}>
             <header className={styles.header}>
-                <div className={styles.brand}><img src="/icon.svg" alt="" /> <div>KNV<small>Knowledge Network Viewer</small></div></div>
+                <div className={styles.brand}><img src="/icon.svg" alt="" /> <span>Knowledge Network Viewer</span></div>
                 <div className={styles.headerActions}>
                     {!loading && session?.authenticated && <span className={styles.connected}>✓ {t('Setup_Connected')}</span>}
                     {onCancel && <button className={styles.secondary} disabled={busy || loading} onClick={() => { setResume(undefined); onCancel(); }}>{t('Setup_Cancel')}</button>}
@@ -241,7 +241,7 @@ export default function InitialSetup({ onCreating, onCreated, onCancel }: {
                         </div>
                     </>}
                 </>}
-                <footer className={styles.footer}><Link to="/welcome">About NNV</Link><Link to="/privacy-policy">{t('Privacy_Policy')}</Link><Link to="/terms-of-use">{t('Terms_of_Use')}</Link></footer>
+                <footer className={styles.footer}><Link to="/welcome">{t('Setup_About')}</Link><Link to="/privacy-policy">{t('Privacy_Policy')}</Link><Link to="/terms-of-use">{t('Terms_of_Use')}</Link></footer>
             </main>
         </div>
     );
