@@ -4,6 +4,7 @@ const resources = {
     en: {
         translation: {
             'Start': 'Start',
+            'Setup_About': 'About this service',
             'Privacy_Policy': 'Privacy Policy',
             'Terms_of_Use': 'Terms of Use',
 
@@ -140,6 +141,7 @@ const resources = {
     ja: {
         translation: {
             'Start': '始める',
+            'Setup_About': 'このサービスについて',
             'Privacy_Policy': 'プライバシーポリシー',
             'Terms_of_Use': '利用規約',
 
